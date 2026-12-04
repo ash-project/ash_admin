@@ -78,7 +78,7 @@ defmodule AshAdmin.PageLive do
      # The tenant the actor plug returns wins. Without one, the tenant cookie is used only
      # if the dashboard user may change the tenant anyway.
      |> assign_new(:tenant, fn %{tenant_controls?: tenant_controls?} ->
-       if tenant_controls?, do: session["tenant"]
+       if tenant_controls?, do: session["ash_admin_tenant"]
      end)
      |> assign_new(:actor_domain, fn -> nil end)
      |> assign_new(:actor_resources, fn %{actor_controls?: actor_controls?} ->

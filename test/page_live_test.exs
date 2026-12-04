@@ -384,6 +384,24 @@ defmodule AshAdmin.Test.PageLiveTest do
       assert_push_event(view, "clear_tenant", %{})
     end
 
+    test "with the default actor plug, the tenant cookie is used", %{conn: conn} = context do
+      conn = put_req_cookie(conn, "tenant", "globex")
+
+      # The static render reads the tenant from the session.
+      static_html = conn |> get(notes_path("/admin")) |> html_response(200)
+      assert static_html =~ context.globex_note
+      refute static_html =~ context.acme_note
+
+      # The connected render reads it from the connect params.
+      {:ok, _view, html} =
+        conn
+        |> put_connect_params(%{"tenant" => "globex"})
+        |> live(notes_path("/admin"))
+
+      assert html =~ context.globex_note
+      refute html =~ context.acme_note
+    end
+
     test "with a custom actor plug, its tenant is used and the controls are not rendered",
          %{conn: conn} = context do
       {:ok, view, html} = live(conn, notes_path("/custom-actor-tenant/admin"))

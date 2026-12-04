@@ -134,15 +134,18 @@ defmodule AshAdmin.Router do
     end
   end
 
+  # Maps each cookie the dashboard sets to the session key it is copied to. The tenant goes
+  # under its own key, because other libraries read "tenant" from the LiveView session as
+  # the tenant of the signed in user (AshAuthentication, for one).
   @cookies_to_replicate [
-    "tenant",
-    "actor_resource",
-    "actor_primary_key",
-    "actor_action",
-    "actor_domain",
-    "actor_authorizing",
-    "actor_paused",
-    "sidebar_collapsed"
+    {"tenant", "ash_admin_tenant"},
+    {"actor_resource", "actor_resource"},
+    {"actor_primary_key", "actor_primary_key"},
+    {"actor_action", "actor_action"},
+    {"actor_domain", "actor_domain"},
+    {"actor_authorizing", "actor_authorizing"},
+    {"actor_paused", "actor_paused"},
+    {"sidebar_collapsed", "sidebar_collapsed"}
   ]
 
   @doc false
@@ -157,13 +160,13 @@ defmodule AshAdmin.Router do
 
     session = Map.put(session, "request_path", conn.request_path)
 
-    Enum.reduce(@cookies_to_replicate, session, fn cookie, session ->
+    Enum.reduce(@cookies_to_replicate, session, fn {cookie, key}, session ->
       case conn.req_cookies[cookie] do
         value when value in [nil, "", "null"] ->
-          Map.put(session, cookie, nil)
+          Map.put(session, key, nil)
 
         value ->
-          Map.put(session, cookie, value)
+          Map.put(session, key, value)
       end
     end)
   end
