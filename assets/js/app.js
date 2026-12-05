@@ -456,8 +456,14 @@ let params = () => {
     actor_domain: getCookie("actor_domain"),
     actor_authorizing: getCookie("actor_authorizing"),
     actor_paused: getCookie("actor_paused"),
+    sidebar_collapsed: getCookie("sidebar_collapsed"),
   };
 };
+
+// Remember whether the desktop sidebar is hidden across navigation and reloads.
+window.addEventListener("phx:sidebar_collapsed", (e) => {
+  setCookie("sidebar_collapsed", e.detail.collapsed);
+});
 
 let liveSocket = new LiveView.LiveSocket(socketPath, Phoenix.Socket, {
   params: params,

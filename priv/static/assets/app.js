@@ -1151,7 +1151,7 @@
   var import_topbar = __toESM(require_topbar());
   var import_sortable = __toESM(require_sortable());
 
-  // ../_build/dev/phoenix-colocated/cinder/Cinder.FilterManager/147_fjtctlw6awecf7g7zhwdncwyqq.js
+  // ../_build/test/phoenix-colocated/cinder/Cinder.FilterManager/147_fjtctlw6awecf7g7zhwdncwyqq.js
   var fjtctlw6awecf7g7zhwdncwyqq_default = {
     mounted() {
       this.js().ignoreAttributes(this.el, "data-cinder-partial");
@@ -1191,7 +1191,7 @@
     }
   };
 
-  // ../_build/dev/phoenix-colocated/cinder/index.js
+  // ../_build/test/phoenix-colocated/cinder/index.js
   var imp_nbxw623t = {};
   imp_nbxw623t["Cinder.FilterManager.PartialInputs"] = fjtctlw6awecf7g7zhwdncwyqq_default;
 
@@ -33826,9 +33826,13 @@ ${text}</tr>
       actor_action: getCookie("actor_action"),
       actor_domain: getCookie("actor_domain"),
       actor_authorizing: getCookie("actor_authorizing"),
-      actor_paused: getCookie("actor_paused")
+      actor_paused: getCookie("actor_paused"),
+      sidebar_collapsed: getCookie("sidebar_collapsed")
     };
   };
+  window.addEventListener("phx:sidebar_collapsed", (e) => {
+    setCookie("sidebar_collapsed", e.detail.collapsed);
+  });
   var liveSocket = new LiveView.LiveSocket(socketPath, Phoenix.Socket, {
     params,
     hooks: Hooks,

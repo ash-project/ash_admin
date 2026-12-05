@@ -72,6 +72,37 @@ defmodule AshAdmin.Test.PageLiveTest do
     assert html =~ "String"
   end
 
+  describe "desktop sidebar" do
+    test "is shown by default and can be hidden and shown again", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/api/admin")
+
+      assert has_element?(view, "#sidebar-desktop.md\\:flex")
+      assert has_element?(view, "#toggle-sidebar-collapsed[title='Hide sidebar']")
+
+      view |> element("#toggle-sidebar-collapsed") |> render_click()
+
+      refute has_element?(view, "#sidebar-desktop.md\\:flex")
+      assert has_element?(view, "#toggle-sidebar-collapsed[aria-expanded='false']")
+      assert_push_event(view, "sidebar_collapsed", %{collapsed: "true"})
+
+      view |> element("#toggle-sidebar-collapsed") |> render_click()
+
+      assert has_element?(view, "#sidebar-desktop.md\\:flex")
+      assert_push_event(view, "sidebar_collapsed", %{collapsed: "false"})
+    end
+
+    test "stays hidden when the sidebar_collapsed cookie is set", %{conn: conn} do
+      conn = put_req_cookie(conn, "sidebar_collapsed", "true")
+
+      html = conn |> get("/api/admin") |> html_response(200)
+      assert html =~ "Show sidebar"
+
+      {:ok, view, _html} = live(conn, "/api/admin")
+      refute has_element?(view, "#sidebar-desktop.md\\:flex")
+      assert has_element?(view, "#toggle-sidebar-collapsed[title='Show sidebar']")
+    end
+  end
+
   test "generates a fresh per-request csp nonce (never the old published constant)" do
     html =
       build_conn()

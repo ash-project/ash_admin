@@ -141,7 +141,8 @@ defmodule AshAdmin.Router do
     "actor_action",
     "actor_domain",
     "actor_authorizing",
-    "actor_paused"
+    "actor_paused",
+    "sidebar_collapsed"
   ]
 
   @doc false

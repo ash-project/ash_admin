@@ -14,6 +14,7 @@ defmodule AshAdmin.Components.PageHeader do
   attr :action_type, :atom, default: nil
   attr :table, :any, default: nil
   attr :prefix, :any, required: true
+  attr :sidebar_collapsed, :boolean, default: false
 
   def page_header(assigns) do
     ~H"""
@@ -25,6 +26,27 @@ defmodule AshAdmin.Components.PageHeader do
         class="md:hidden -ml-1 p-1.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
       >
         <AshAdmin.CoreComponents.icon name="hero-bars-3" class="h-5 w-5" />
+      </button>
+
+      <%!-- Desktop sidebar toggle --%>
+      <button
+        type="button"
+        id="toggle-sidebar-collapsed"
+        phx-click="toggle_sidebar_collapsed"
+        title={if @sidebar_collapsed, do: "Show sidebar", else: "Hide sidebar"}
+        aria-label={if @sidebar_collapsed, do: "Show sidebar", else: "Hide sidebar"}
+        aria-controls="sidebar-desktop"
+        aria-expanded={to_string(!@sidebar_collapsed)}
+        class="hidden md:inline-flex -ml-1 p-1.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+      >
+        <AshAdmin.CoreComponents.icon
+          name={
+            if @sidebar_collapsed,
+              do: "hero-chevron-double-right",
+              else: "hero-chevron-double-left"
+          }
+          class="h-5 w-5"
+        />
       </button>
 
       <%!-- Resource name --%>

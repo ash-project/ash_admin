@@ -69,6 +69,7 @@ defmodule AshAdmin.PageLive do
      |> assign(:tenant_options, tenant_options)
      |> assign(:tenant_suggestions, [])
      |> assign(:sidebar_open, false)
+     |> assign(:sidebar_collapsed, sidebar_collapsed?(socket, session))
      |> then(fn socket ->
        assign(socket, AshAdmin.ActorPlug.actor_assigns(socket, session))
      end)
@@ -102,6 +103,7 @@ defmodule AshAdmin.PageLive do
         host_app_path={@host_app_path}
         host_app_label={@host_app_label}
         open={@sidebar_open}
+        collapsed={@sidebar_collapsed}
         actor={@actor}
         actor_controls={@actor_controls?}
         actor_domain={@actor_domain}
@@ -131,6 +133,7 @@ defmodule AshAdmin.PageLive do
           action_type={@action_type}
           table={@table}
           prefix={@prefix}
+          sidebar_collapsed={@sidebar_collapsed}
         />
         <main class="flex-1 min-h-0 overflow-y-auto admin-main">
           <.live_component
@@ -159,6 +162,13 @@ defmodule AshAdmin.PageLive do
       </div>
     </div>
     """
+  end
+
+  # The collapsed state lives in a cookie. It arrives in the connect params on live joins and in
+  # the session (via `AshAdmin.Router.__session__/3`) on the initial HTTP render.
+  defp sidebar_collapsed?(socket, session) do
+    connect_params = (connected?(socket) && get_connect_params(socket)) || %{}
+    (connect_params["sidebar_collapsed"] || session["sidebar_collapsed"]) == "true"
   end
 
   defp domains(otp_app) do
@@ -401,6 +411,15 @@ defmodule AshAdmin.PageLive do
   @impl true
   def handle_event("toggle_sidebar", _, socket) do
     {:noreply, assign(socket, :sidebar_open, !socket.assigns.sidebar_open)}
+  end
+
+  def handle_event("toggle_sidebar_collapsed", _, socket) do
+    collapsed = !socket.assigns.sidebar_collapsed
+
+    {:noreply,
+     socket
+     |> assign(:sidebar_collapsed, collapsed)
+     |> push_event("sidebar_collapsed", %{collapsed: to_string(collapsed)})}
   end
 
   # The actor plug decides whether the dashboard user may change the actor or turn off
