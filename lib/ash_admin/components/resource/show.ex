@@ -31,26 +31,18 @@ defmodule AshAdmin.Components.Resource.Show do
       <div
         :if={@action_metadata}
         id="action-metadata"
-        class="md:grid md:grid-cols-3 md:gap-6 md:mx-16 md:mt-10"
+        class="mt-5 md:mx-16 md:mt-10"
       >
-        <div class="mt-5 md:mt-0 md:col-span-2">
-          {render_action_metadata(assigns, @action_metadata)}
-        </div>
+        {render_action_metadata(assigns, @action_metadata)}
       </div>
-      <div class="md:grid md:grid-cols-3 md:gap-6 md:mx-16 md:mt-10">
-        <div class="mt-5 md:mt-0 md:col-span-2">
-          {render_show(assigns, @record, @resource)}
-        </div>
+      <div class="mt-5 md:mx-16 md:mt-10">
+        {render_show(assigns, @record, @resource)}
       </div>
-      <div class="md:grid md:grid-cols-3 md:gap-6 md:mx-16 md:mt-10">
-        <div class="mt-5 md:mt-0 md:col-span-2">
-          {render_calculations(assigns, @record, @resource)}
-        </div>
+      <div class="mt-5 md:mx-16 md:mt-10">
+        {render_calculations(assigns, @record, @resource)}
       </div>
-      <div class="md:grid md:grid-cols-3 md:gap-6 md:mx-16 md:mt-10">
-        <div class="mt-5 md:mt-0 md:col-span-2">
-          {render_relationships(assigns, @record, @resource)}
-        </div>
+      <div class="mt-5 md:mx-16 md:mt-10">
+        {render_relationships(assigns, @record, @resource)}
       </div>
     </div>
     """
