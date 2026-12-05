@@ -15,6 +15,7 @@ defmodule AshAdmin.Components.Sidebar do
   attr :host_app_path, :string, default: nil
   attr :host_app_label, :string, default: nil
   attr :open, :boolean, default: false
+  attr :collapsed, :boolean, default: false
 
   # Actor/auth/tenant assigns
   attr :actor, :any, default: nil
@@ -35,7 +36,7 @@ defmodule AshAdmin.Components.Sidebar do
 
   def render(assigns) do
     ~H"""
-    <div id={@id} class="relative md:flex md:w-64 md:shrink-0">
+    <div id={@id} class={["relative", !@collapsed && "md:flex md:w-64 md:shrink-0"]}>
       <%!-- Mobile sidebar --%>
       <aside class={[
         "fixed inset-y-0 left-0 z-40 w-72 transform transition-transform duration-200 ease-in-out md:hidden",
@@ -45,8 +46,11 @@ defmodule AshAdmin.Components.Sidebar do
         {render_sidebar_content(Map.put(assigns, :variant, :mobile))}
       </aside>
 
-      <div class="hidden md:flex md:w-64 md:shrink-0">
-        <%!-- Desktop sidebar --%>
+      <div
+        id={"#{@id}-desktop"}
+        class={["hidden", !@collapsed && "md:flex md:w-64 md:shrink-0"]}
+      >
+        <%!-- Desktop sidebar, hidden while collapsed --%>
         <aside class="flex flex-col w-64 bg-slate-900 dark:bg-slate-900 overflow-y-auto">
           {render_sidebar_content(Map.put(assigns, :variant, :desktop))}
         </aside>
