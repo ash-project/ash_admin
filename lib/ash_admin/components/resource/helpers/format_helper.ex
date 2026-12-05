@@ -30,9 +30,27 @@ defmodule AshAdmin.Components.Resource.Helpers.FormatHelper do
 
   def format_array(other), do: Phoenix.HTML.Safe.to_iodata(other)
 
-  defp default_formatter(%{type: {:array, _}}), do: {__MODULE__, :format_array, []}
-  defp default_formatter(_), do: {Phoenix.HTML.Safe, :to_iodata, []}
+  @doc false
+  def format_value(%DateTime{} = datetime), do: datetime(datetime)
+  def format_value(value), do: Phoenix.HTML.Safe.to_iodata(value)
 
+  @doc """
+  Renders a `DateTime` as a `<time>` element. The text is the stored value, as before, and the
+  browser rewrites it in the time zone picked in the sidebar (see `TimezonePicker` in app.js).
+  """
+  def datetime(%DateTime{} = datetime) do
+    iso8601 = DateTime.to_iso8601(datetime)
+
+    {:safe, attributes} =
+      Phoenix.HTML.attributes_escape(datetime: iso8601, title: iso8601, "data-utc-datetime": true)
+
+    {:safe, ["<time", attributes, ">", Phoenix.HTML.Safe.to_iodata(datetime), "</time>"]}
+  end
+
+  defp default_formatter(%{type: {:array, _}}), do: {__MODULE__, :format_array, []}
+  defp default_formatter(_), do: {__MODULE__, :format_value, []}
+
+  defp item_to_iodata(%DateTime{} = item), do: item |> datetime() |> elem(1)
   defp item_to_iodata(item) when is_binary(item), do: Phoenix.HTML.Safe.to_iodata(item)
   defp item_to_iodata(item) when is_list(item), do: Phoenix.HTML.Safe.to_iodata(inspect(item))
 
