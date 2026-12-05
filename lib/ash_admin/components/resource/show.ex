@@ -260,6 +260,8 @@ defmodule AshAdmin.Components.Resource.Show do
 
   defp raw_value(value) when is_binary(value), do: value
 
+  defp raw_value(%DateTime{} = value), do: FormatHelper.datetime(value)
+
   defp raw_value(nil), do: "None"
 
   defp raw_value(value) do

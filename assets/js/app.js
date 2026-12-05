@@ -322,6 +322,373 @@ Hooks.Tenant = {
   },
 };
 
+// Display time zone
+//
+// The server renders each DateTime as <time datetime="…" data-utc-datetime>…</time>, with the
+// stored (UTC) value as text. When another zone is picked in the sidebar, the text is rewritten in
+// that zone, in the same ISO 8601 format with its offset. The browser has the time zone database,
+// so the server needs none. The choice is kept in localStorage; "UTC" leaves the text untouched.
+
+const TZ_STORAGE_KEY = "ash_admin_timezone";
+const TZ_DEFAULT = "UTC";
+
+const BROWSER_TZ = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || TZ_DEFAULT;
+  } catch (_e) {
+    return TZ_DEFAULT;
+  }
+})();
+
+const tzFormatters = new Map();
+
+function tzFormatter(tz) {
+  if (!tzFormatters.has(tz)) {
+    tzFormatters.set(
+      tz,
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: tz,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      }),
+    );
+  }
+  return tzFormatters.get(tz);
+}
+
+function isValidTimeZone(tz) {
+  try {
+    tzFormatter(tz);
+    return true;
+  } catch (_e) {
+    return false;
+  }
+}
+
+function getDisplayTimeZone() {
+  let tz = null;
+  try {
+    tz = window.localStorage.getItem(TZ_STORAGE_KEY);
+  } catch (_e) {}
+  return tz && isValidTimeZone(tz) ? tz : TZ_DEFAULT;
+}
+
+// The wall-clock parts of `date` in `tz`, and that zone's UTC offset at that moment in minutes.
+function zonedParts(date, tz) {
+  const p = {};
+  for (const { type, value } of tzFormatter(tz).formatToParts(date)) p[type] = value;
+  const wallClock = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  const wholeSeconds = Math.floor(date.getTime() / 1000) * 1000;
+  p.offset = Math.round((wallClock - wholeSeconds) / 60000);
+  return p;
+}
+
+function formatOffset(minutes) {
+  const abs = Math.abs(minutes);
+  const pad = (n) => String(n).padStart(2, "0");
+  return (minutes < 0 ? "-" : "+") + pad(Math.floor(abs / 60)) + ":" + pad(abs % 60);
+}
+
+function formatInTimeZone(iso, tz) {
+  const date = new Date(iso);
+  if (isNaN(date.getTime())) return null;
+  const p = zonedParts(date, tz);
+  // Keep the stored precision (Intl only knows milliseconds).
+  const fraction = (iso.match(/T\d{2}:\d{2}:\d{2}(\.\d+)/) || [])[1] || "";
+  return (
+    `${p.year.padStart(4, "0")}-${p.month}-${p.day}` +
+    `T${p.hour}:${p.minute}:${p.second}${fraction}${formatOffset(p.offset)}`
+  );
+}
+
+function applyTimeZone(el, tz) {
+  const iso = el.getAttribute("datetime");
+  const key = tz + "|" + iso;
+  if (el._tzKey === key && el.textContent === el._tzText) return;
+
+  // Text other than what was last written here is fresh from the server (the first render, or a
+  // LiveView patch that put the stored value back).
+  if (el._tzText === undefined || el.textContent !== el._tzText) {
+    el._serverText = el.textContent;
+  }
+
+  const text = tz === TZ_DEFAULT ? el._serverText : formatInTimeZone(iso, tz) || el._serverText;
+  if (el.textContent !== text) el.textContent = text;
+  el._tzKey = key;
+  el._tzText = text;
+}
+
+function applyDisplayTimeZone() {
+  const tz = getDisplayTimeZone();
+  document.querySelectorAll("time[data-utc-datetime]").forEach((el) => applyTimeZone(el, tz));
+  document.querySelectorAll("[data-tz-label]").forEach((el) => {
+    const label = tzLabel(tz);
+    if (el.textContent !== label) el.textContent = label;
+  });
+}
+
+function setDisplayTimeZone(tz) {
+  try {
+    window.localStorage.setItem(TZ_STORAGE_KEY, tz);
+  } catch (_e) {}
+  applyDisplayTimeZone();
+}
+
+// Some browsers (Chromium) still name these zones by their old names. Show and search the
+// current ones too.
+const TZ_CURRENT_NAMES = {
+  "Africa/Asmera": "Asmara",
+  "America/Buenos_Aires": "Argentina/Buenos Aires",
+  "America/Coral_Harbour": "Atikokan",
+  "America/Godthab": "Nuuk",
+  "America/Indianapolis": "Indiana/Indianapolis",
+  "America/Louisville": "Kentucky/Louisville",
+  "Asia/Calcutta": "Kolkata",
+  "Asia/Katmandu": "Kathmandu",
+  "Asia/Rangoon": "Yangon",
+  "Asia/Saigon": "Ho Chi Minh",
+  "Atlantic/Faeroe": "Faroe",
+  "Europe/Kiev": "Kyiv",
+  "Pacific/Enderbury": "Kanton",
+  "Pacific/Ponape": "Pohnpei",
+  "Pacific/Truk": "Chuuk",
+};
+
+function tzLabel(tz) {
+  const label = tz.replace(/_/g, " ");
+  return TZ_CURRENT_NAMES[tz] ? `${label} (${TZ_CURRENT_NAMES[tz]})` : label;
+}
+
+// Rewrite datetimes in the server-rendered page before it is first painted, then again whenever
+// LiveView patches the page. Writes made here cause one more, idle, pass.
+applyDisplayTimeZone();
+new MutationObserver(applyDisplayTimeZone).observe(document.documentElement, {
+  subtree: true,
+  childList: true,
+  characterData: true,
+});
+// Keep other tabs in step.
+window.addEventListener("storage", (e) => {
+  if (e.key === TZ_STORAGE_KEY) applyDisplayTimeZone();
+});
+
+Hooks.TimezonePicker = {
+  mounted() {
+    this.toggle = this.el.querySelector("[data-tz-toggle]");
+    this.popover = this.el.querySelector("[data-tz-popover]");
+    this.search = this.el.querySelector("[data-tz-search]");
+    this.list = this.el.querySelector("[data-tz-options]");
+    this.items = [];
+    this.active = -1;
+
+    applyDisplayTimeZone();
+
+    this.toggle.addEventListener("click", () => (this.isOpen() ? this.close() : this.open()));
+    this.search.addEventListener("input", () => this.render(0));
+    this.search.addEventListener("keydown", (e) => this.onKeydown(e));
+    // Keep focus in the search box while clicking an option.
+    this.list.addEventListener("mousedown", (e) => e.preventDefault());
+    this.list.addEventListener("click", (e) => {
+      const option = e.target.closest("[data-tz-value]");
+      if (option) this.select(option.dataset.tzValue);
+    });
+    this.onDocumentClick = (e) => {
+      if (this.isOpen() && !this.el.contains(e.target)) this.close(false);
+    };
+    document.addEventListener("click", this.onDocumentClick);
+  },
+
+  destroyed() {
+    document.removeEventListener("click", this.onDocumentClick);
+  },
+
+  isOpen() {
+    return !this.popover.classList.contains("hidden");
+  },
+
+  open() {
+    this.zones = this.zoneEntries();
+    this.popover.classList.remove("hidden");
+    this.toggle.setAttribute("aria-expanded", "true");
+    this.search.value = "";
+    this.render(null);
+    this.search.focus();
+  },
+
+  close(focusToggle = true) {
+    this.popover.classList.add("hidden");
+    this.toggle.setAttribute("aria-expanded", "false");
+    this.search.removeAttribute("aria-activedescendant");
+    if (focusToggle) this.toggle.focus();
+  },
+
+  select(tz) {
+    setDisplayTimeZone(tz);
+    this.close();
+  },
+
+  // Every zone with its current offset. The browser's zone and UTC lead the list.
+  zoneEntries() {
+    let all = [];
+    try {
+      all = Intl.supportedValuesOf("timeZone");
+    } catch (_e) {}
+    const now = new Date();
+    const entry = (tz, note) => {
+      let offset = "";
+      try {
+        offset = tz === TZ_DEFAULT ? "" : formatOffset(zonedParts(now, tz).offset);
+      } catch (_e) {
+        return null;
+      }
+      const name = tzLabel(tz);
+      return {
+        tz,
+        name,
+        note,
+        offset: "UTC" + offset,
+        haystack: [tz, name, "utc" + offset, "gmt" + offset, note || ""].join(" ").toLowerCase(),
+      };
+    };
+
+    const suggested = [];
+    if (BROWSER_TZ !== TZ_DEFAULT) suggested.push(entry(BROWSER_TZ, "Browser"));
+    suggested.push(entry(TZ_DEFAULT, "Default"));
+    const rest = all
+      .filter((tz) => tz !== BROWSER_TZ && tz !== TZ_DEFAULT)
+      .map((tz) => entry(tz, null));
+    return { suggested: suggested.filter(Boolean), rest: rest.filter(Boolean) };
+  },
+
+  // Fills the list for the current search. `active` is the index of the highlighted option, or
+  // null for the selected zone.
+  render(active) {
+    const terms = this.search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = (e) => terms.every((t) => e.haystack.includes(t));
+    const current = getDisplayTimeZone();
+
+    // Zones whose name matches come before those that only match by offset ("utc" matches every
+    // "UTC+…"), and an exact name first. The sort is stable, so suggestions keep the lead.
+    const query = terms.join(" ");
+    const rank = (e) => {
+      const name = e.name.toLowerCase();
+      if (name === query || e.tz.toLowerCase() === query) return 0;
+      if (name.startsWith(query) || name.includes("/" + query)) return 1;
+      if (terms.every((t) => name.includes(t))) return 2;
+      return 3;
+    };
+
+    const sections = terms.length
+      ? [
+          [
+            null,
+            [...this.zones.suggested, ...this.zones.rest]
+              .filter(matches)
+              .sort((a, b) => rank(a) - rank(b)),
+          ],
+        ]
+      : [
+          ["Suggested", this.zones.suggested],
+          ["All timezones", this.zones.rest],
+        ];
+
+    this.list.replaceChildren();
+    this.items = [];
+
+    for (const [heading, entries] of sections) {
+      if (heading && entries.length) {
+        const li = document.createElement("li");
+        li.setAttribute("role", "presentation");
+        li.className =
+          "px-3 pt-2 pb-1 text-xs font-semibold text-slate-500 uppercase tracking-wider";
+        li.textContent = heading;
+        this.list.appendChild(li);
+      }
+      for (const e of entries) {
+        const li = document.createElement("li");
+        li.id = `${this.el.id}-option-${this.items.length}`;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", String(e.tz === current));
+        li.dataset.tzValue = e.tz;
+        // Suggestions put their note under the name, as the sidebar is too narrow for both.
+        li.className = e.note
+          ? "flex flex-col px-3 py-1.5 text-sm cursor-pointer"
+          : "flex items-center justify-between gap-2 px-3 py-1.5 text-sm cursor-pointer";
+
+        const name = document.createElement("span");
+        name.className = "truncate";
+        name.textContent = e.name;
+        name.title = e.name;
+        if (e.tz === current) name.classList.add("font-semibold", "text-white");
+
+        const meta = document.createElement("span");
+        meta.className = "shrink-0 text-xs text-slate-500";
+        meta.textContent = e.note && e.tz !== TZ_DEFAULT ? `${e.note} · ${e.offset}` : e.note || e.offset;
+
+        li.append(name, meta);
+        this.list.appendChild(li);
+        this.items.push(li);
+      }
+    }
+
+    if (!this.items.length) {
+      const li = document.createElement("li");
+      li.setAttribute("role", "presentation");
+      li.className = "px-3 py-2 text-sm text-slate-500";
+      li.textContent = "No matching timezones";
+      this.list.appendChild(li);
+    }
+
+    const selected = this.items.findIndex((li) => li.dataset.tzValue === current);
+    this.highlight(active === null ? Math.max(selected, 0) : active);
+  },
+
+  highlight(index) {
+    if (this.items[this.active]) {
+      this.items[this.active].classList.remove("bg-slate-700", "text-white");
+      this.items[this.active].classList.add("text-slate-300");
+    }
+    this.active = this.items.length ? Math.min(Math.max(index, 0), this.items.length - 1) : -1;
+    const li = this.items[this.active];
+    if (li) {
+      li.classList.remove("text-slate-300");
+      li.classList.add("bg-slate-700", "text-white");
+      li.scrollIntoView({ block: "nearest" });
+      this.search.setAttribute("aria-activedescendant", li.id);
+    } else {
+      this.search.removeAttribute("aria-activedescendant");
+    }
+    this.items.forEach((item, i) => {
+      if (i !== this.active) item.classList.add("text-slate-300");
+    });
+  },
+
+  onKeydown(e) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      this.highlight(this.active + 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      this.highlight(this.active - 1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const li = this.items[this.active];
+      if (li) this.select(li.dataset.tzValue);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      this.close();
+    } else if (e.key === "Tab") {
+      this.close(false);
+    }
+  },
+};
+
 Hooks.PositionAbove = {
   mounted() { this.position(); },
   updated() { this.position(); },
