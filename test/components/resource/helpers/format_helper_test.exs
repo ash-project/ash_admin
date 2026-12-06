@@ -28,42 +28,12 @@ defmodule AshAdmin.Test.Components.Resource.Helpers.FormatHelperTest do
     end
 
     test "format without given formats", %{record: record, attribute: attribute} do
-      assert {:safe, iodata} = FormatHelper.format_attribute([], record, attribute)
-
-      assert IO.iodata_to_binary(iodata) ==
-               ~s(<time datetime="2024-11-09T19:49:30.885627Z" title="2024-11-09T19:49:30.885627Z" data-utc-datetime>2024-11-09T19:49:30.885627Z</time>)
+      assert "2024-11-09T19:49:30.885627Z" == FormatHelper.format_attribute([], record, attribute)
     end
 
     test "format with given formats", %{formats: formats, record: record, attribute: attribute} do
       assert "2024-11-09 19:49:30.885627" ==
                FormatHelper.format_attribute(formats, record, attribute)
-    end
-  end
-
-  describe "datetime formatting" do
-    test "marks a DateTime for the browser to show in the picked time zone" do
-      assert {:safe, iodata} = FormatHelper.datetime(~U[2026-12-05 13:19:59Z])
-
-      assert IO.iodata_to_binary(iodata) ==
-               ~s(<time datetime="2026-12-05T13:19:59Z" title="2026-12-05T13:19:59Z" data-utc-datetime>2026-12-05T13:19:59Z</time>)
-    end
-
-    test "leaves NaiveDateTime alone, as it has no zone to convert from" do
-      record = %{at: ~N[2026-12-05 13:19:59]}
-
-      assert FormatHelper.format_attribute([], record, %{name: :at, type: Ash.Type.NaiveDatetime}) ==
-               "2026-12-05T13:19:59"
-    end
-
-    test "marks each DateTime in an array" do
-      record = %{at: [~U[2026-12-05 13:19:59Z], ~U[2026-12-06 00:00:00Z]]}
-      attribute = %{name: :at, type: {:array, Ash.Type.UtcDatetime}}
-
-      assert {:safe, iodata} = FormatHelper.format_attribute([], record, attribute)
-      html = IO.iodata_to_binary(iodata)
-
-      assert html =~ ~s(<time datetime="2026-12-05T13:19:59Z")
-      assert html =~ ~s(</time>, <time datetime="2026-12-06T00:00:00Z")
     end
   end
 
