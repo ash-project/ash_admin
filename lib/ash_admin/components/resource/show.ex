@@ -259,12 +259,9 @@ defmodule AshAdmin.Components.Resource.Show do
   end
 
   defp raw_value(value) when is_binary(value), do: value
-
+  defp raw_value(%DateTime{} = value), do: FormatHelper.datetime(value)
   defp raw_value(nil), do: "None"
-
-  defp raw_value(value) do
-    inspect(value)
-  end
+  defp raw_value(value), do: inspect(value)
 
   defp render_keyed_value(assigns, value, _type, constraints) do
     assigns = assign(assigns, value: value, constraints: constraints)

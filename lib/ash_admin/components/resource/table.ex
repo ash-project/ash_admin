@@ -194,11 +194,11 @@ defmodule AshAdmin.Components.Resource.Table do
       if is_nil(relationship) do
         "None"
       else
-        attributes = attributes(attribute.destination, display_attributes, [])
-
-        Enum.map_join(attributes, " - ", fn x ->
-          render_attribute(
-            domain,
+        attribute.destination
+        |> attributes(display_attributes, [])
+        |> Enum.map(fn x ->
+          domain
+          |> render_attribute(
             relationship,
             x,
             formats,
@@ -206,7 +206,10 @@ defmodule AshAdmin.Components.Resource.Table do
             load_opts,
             relationship_name
           )
+          |> joinable_iodata()
         end)
+        |> Enum.intersperse(" - ")
+        |> then(&{:safe, &1})
       end
     end
   end
@@ -290,6 +293,18 @@ defmodule AshAdmin.Components.Resource.Table do
       end
     end
   end
+
+  # Rendered parts (such as a `<time>` element) stay HTML. Anything else is escaped, as the
+  # joined string used to be when it was put into a template.
+  defp joinable_iodata({:safe, iodata}), do: iodata
+
+  defp joinable_iodata(%Phoenix.LiveView.Rendered{} = rendered),
+    do: Phoenix.HTML.Safe.to_iodata(rendered)
+
+  defp joinable_iodata(iodata) when is_list(iodata),
+    do: iodata |> IO.iodata_to_binary() |> Phoenix.HTML.Engine.html_escape()
+
+  defp joinable_iodata(other), do: other |> to_string() |> Phoenix.HTML.Engine.html_escape()
 
   defp loaded?(record, relationship) do
     case Map.get(record, relationship) do
