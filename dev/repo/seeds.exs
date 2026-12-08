@@ -66,6 +66,7 @@ defmodule Demo.Seeder do
       representative_id: representative.id,
       organization_id: organization.id,
       comments: [],
+      due_at: ~U[2026-12-06 01:00:00Z],
       service_window: %Ash.Range{
         lower: ~U[2026-12-05 22:30:00.000000Z],
         upper: ~U[2026-12-06 06:30:00.000000Z],

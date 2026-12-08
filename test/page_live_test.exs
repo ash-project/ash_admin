@@ -8,6 +8,7 @@ defmodule AshAdmin.Test.PageLiveTest do
   import Plug.Conn
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
+  require Ash.Query
   @endpoint AshAdmin.Test.Endpoint
 
   setup do
@@ -129,6 +130,19 @@ defmodule AshAdmin.Test.PageLiveTest do
       refute has_element?(view, "time[data-utc-datetime]")
       assert html =~ "2026-12-05"
     end
+
+    test "datetime inputs are plain datetime-local inputs", %{conn: conn} do
+      {:ok, view, _html} =
+        live(conn, "/api/admin?domain=Domain&resource=Post&action_type=create&action=create")
+
+      assert has_element?(
+               view,
+               ~s|input#form_expires_at[type=datetime-local][name="form[expires_at]"]|
+             )
+
+      refute has_element?(view, "[phx-hook=ZonedDatetimeInput]")
+      refute has_element?(view, "#form_expires_at_tz_hint")
+    end
   end
 
   describe "display timezone, enabled" do
@@ -171,6 +185,62 @@ defmodule AshAdmin.Test.PageLiveTest do
                ~s|time[data-utc-datetime][datetime="2026-12-05T13:19:59.104287Z"]|,
                "2026-12-05T13:19:59.104287Z"
              )
+    end
+
+    test "datetime inputs submit a hidden value and say which zone they are in", %{conn: conn} do
+      {:ok, view, _html} =
+        live(conn, "/api/admin?domain=Domain&resource=Post&action_type=create&action=create")
+
+      # The hidden input is what is submitted; the visible one has no name.
+      assert has_element?(
+               view,
+               ~s|input#form_expires_at_value[type=hidden][name="form[expires_at]"][phx-hook=ZonedDatetimeInput]|
+             )
+
+      assert has_element?(
+               view,
+               "#form_expires_at_zoned[phx-update=ignore] input#form_expires_at[type=datetime-local]:not([name])"
+             )
+
+      assert has_element?(view, "#form_expires_at_tz_hint", "Time zone: UTC")
+
+      assert has_element?(
+               view,
+               ~s|input#form_expires_at[aria-describedby="form_expires_at_tz_hint"]|
+             )
+    end
+
+    test "a UTC value from the hidden input is saved as that instant", %{conn: conn} do
+      {:ok, view, _html} =
+        live(conn, "/api/admin?domain=Domain&resource=Post&action_type=create&action=create")
+
+      # As the hook leaves it: LiveViewTest's form/3 won't set a hidden input's value.
+      view
+      |> element("#form")
+      |> render_submit(%{form: %{body: "zoned", expires_at: "2026-12-05T02:49:59.104287Z"}})
+
+      assert [%{expires_at: ~U[2026-12-05 02:49:59.104287Z]}] =
+               AshAdmin.Test.Post
+               |> Ash.Query.filter(body == "zoned")
+               |> Ash.read!()
+    end
+
+    test "a validation doesn't put the first value back over what was typed", %{conn: conn} do
+      {:ok, view, _html} =
+        live(conn, "/api/admin?domain=Domain&resource=Post&action_type=create&action=create")
+
+      # The form doesn't render params back, so both inputs are left to the browser, and the
+      # server's value is passed on in a data attribute, which LiveView still updates.
+      assert has_element?(
+               view,
+               ~s|input#form_expires_at_value[phx-update=ignore][data-server-value=""]|
+             )
+
+      view
+      |> element("#form")
+      |> render_change(%{form: %{body: "zoned", expires_at: "2026-12-05T13:19:59.104287Z"}})
+
+      assert has_element?(view, ~s|input#form_expires_at_value[phx-update=ignore]|)
     end
   end
 

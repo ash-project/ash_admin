@@ -440,6 +440,7 @@ function setDisplayTimeZone(tz) {
     window.localStorage.setItem(TZ_STORAGE_KEY, tz);
   } catch (_e) {}
   applyDisplayTimeZone();
+  syncZonedInputs();
 }
 
 // Some browsers (Chromium) still name these zones by their old names. Show and search the
@@ -478,7 +479,10 @@ new MutationObserver(applyDisplayTimeZone).observe(document.documentElement, {
 });
 // Keep other tabs in step.
 window.addEventListener("storage", (e) => {
-  if (e.key === TZ_STORAGE_KEY) applyDisplayTimeZone();
+  if (e.key === TZ_STORAGE_KEY) {
+    applyDisplayTimeZone();
+    syncZonedInputs();
+  }
 });
 
 Hooks.TimezonePicker = {
@@ -694,6 +698,141 @@ Hooks.TimezonePicker = {
     } else if (e.key === "Tab") {
       this.close(false);
     }
+  },
+};
+
+// Datetime inputs in the display time zone
+//
+// The server renders each datetime input as a hidden input, which holds the value that is
+// submitted, and a visible datetime-local input with no name (see `render_zoned_datetime_input`
+// in form.ex). The hidden value is an instant: ISO 8601, read as UTC when it has no offset, as
+// the server reads it. The visible input shows that instant's wall-clock time in the picked
+// zone, and what is typed there is converted back to UTC. On "Off", the typed wall-clock time
+// is submitted as it is, so the server reads it as UTC, as it did before the picker existed.
+
+const DATETIME_PATTERN =
+  /^(\d{4,})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/i;
+
+// {ms, fraction} for an ISO 8601 datetime, or null. `ms` is the instant, reading a value with no
+// offset as UTC; `fraction` keeps the digits after the seconds, which a Date can't hold.
+function parseDatetime(value) {
+  const m = DATETIME_PATTERN.exec((value || "").trim());
+  if (!m) return null;
+  const [, y, mo, d, h, mi, s = "0", fraction = "", zone = "Z"] = m;
+  let ms = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s, Math.floor(+("0" + (fraction || ".0")) * 1000));
+  if (zone.toUpperCase() !== "Z") {
+    const sign = zone[0] === "-" ? -1 : 1;
+    const digits = zone.slice(1).replace(":", "");
+    ms -= sign * (+digits.slice(0, 2) * 60 + +digits.slice(2)) * 60000;
+  }
+  return isNaN(ms) ? null : { ms, fraction };
+}
+
+// The UTC instant of a wall-clock time in `tz`. When clocks go back, a wall-clock time happens
+// twice: this takes the first. When they go forward, one that is skipped moves forward by the
+// gap (02:30 becomes 03:30), as JavaScript's Temporal does by default.
+function wallClockToUtc(wallClockMs, tz) {
+  const offsetAt = (ms) => zonedParts(new Date(ms), tz).offset * 60000;
+  const day = 86400000;
+  const before = offsetAt(wallClockMs - day);
+  const after = offsetAt(wallClockMs + day);
+  const candidates = [wallClockMs - before, wallClockMs - after].filter(
+    (ms, i) => offsetAt(ms) === (i === 0 ? before : after),
+  );
+  return candidates.length ? Math.min(...candidates) : wallClockMs - before;
+}
+
+// The step attribute decides how much of the time the input shows: minutes, seconds, or
+// fractions of a second, as datetime-local inputs do.
+function datetimeLocalValue(ms, fraction, tz, step) {
+  const p = zonedParts(new Date(ms), tz === TZ_OFF ? TZ_UTC : tz);
+  let text = `${p.year.padStart(4, "0")}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  if (step < 60) text += `:${p.second}`;
+  if (step < 1 && fraction) text += fraction;
+  return text;
+}
+
+function utcIsoString(ms, fraction) {
+  const iso = new Date(ms).toISOString(); // always milliseconds
+  // Keep the typed precision: drop ".000", and keep digits past milliseconds.
+  return iso.slice(0, 19) + (fraction.length > 4 ? fraction : fraction ? iso.slice(19, 23) : "") + "Z";
+}
+
+function zoneHint(tz, ms) {
+  if (tz === TZ_OFF) return "Time zone: UTC (as stored)";
+  if (tz === TZ_UTC) return "Time zone: UTC";
+  const offset = formatOffset(zonedParts(new Date(ms ?? Date.now()), tz).offset);
+  return `Time zone: ${tzLabel(tz)} (UTC${offset})`;
+}
+
+function syncZonedInputs() {
+  document.querySelectorAll("input[data-zoned-datetime]").forEach((el) => el._zonedSync?.());
+}
+
+Hooks.ZonedDatetimeInput = {
+  mounted() {
+    this.input = document.getElementById(this.el.dataset.zonedInput);
+    this.hint = document.getElementById(this.el.dataset.zonedHint);
+    this.el._zonedSync = () => this.sync();
+    this.serverValue = this.el.dataset.serverValue;
+
+    // The visible input has no name; LiveView hears about a change from the hidden one.
+    const onEdit = (e) => {
+      e.stopPropagation();
+      this.write();
+    };
+    this.input.addEventListener("input", onEdit);
+    this.input.addEventListener("change", onEdit);
+
+    this.sync();
+  },
+
+  // The input is phx-update="ignore", so LiveView leaves its value alone and only passes on
+  // data-server-value. A change there is the server setting a new value: take it.
+  updated() {
+    if (this.el.dataset.serverValue === this.serverValue) return;
+    this.serverValue = this.el.dataset.serverValue;
+    this.el.value = this.serverValue || "";
+    this.sync();
+  },
+
+  step() {
+    const step = parseFloat(this.input.getAttribute("step"));
+    return isNaN(step) ? 60 : step;
+  },
+
+  // Hidden value -> visible input and hint.
+  sync() {
+    const tz = getDisplayTimeZone();
+    const parsed = parseDatetime(this.el.value);
+    if (parsed) {
+      const text = datetimeLocalValue(parsed.ms, parsed.fraction, tz, this.step());
+      if (this.input.value !== text) this.input.value = text;
+    } else if (!this.el.value && this.input.value) {
+      this.input.value = "";
+    }
+    this.hint.textContent = zoneHint(tz, parsed?.ms);
+  },
+
+  // Visible input -> hidden value, then tell LiveView.
+  write() {
+    const tz = getDisplayTimeZone();
+    const typed = this.input.value;
+    const wallClock = parseDatetime(typed);
+    let value = typed;
+    let ms = null;
+
+    if (wallClock && tz !== TZ_OFF) {
+      ms = wallClockToUtc(wallClock.ms, tz);
+      value = utcIsoString(ms, wallClock.fraction);
+    } else if (wallClock) {
+      ms = wallClock.ms;
+    }
+
+    this.hint.textContent = zoneHint(tz, ms);
+    if (this.el.value === value) return;
+    this.el.value = value;
+    this.el.dispatchEvent(new Event("input", { bubbles: true }));
   },
 };
 

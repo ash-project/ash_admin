@@ -33791,6 +33791,7 @@ ${text}</tr>
     } catch (_e) {
     }
     applyDisplayTimeZone();
+    syncZonedInputs();
   }
   var TZ_CURRENT_NAMES = {
     "Africa/Asmera": "Asmara",
@@ -33822,8 +33823,10 @@ ${text}</tr>
     characterData: true
   });
   window.addEventListener("storage", (e) => {
-    if (e.key === TZ_STORAGE_KEY)
+    if (e.key === TZ_STORAGE_KEY) {
       applyDisplayTimeZone();
+      syncZonedInputs();
+    }
   });
   Hooks.TimezonePicker = {
     mounted() {
@@ -34010,6 +34013,117 @@ ${text}</tr>
       } else if (e.key === "Tab") {
         this.close(false);
       }
+    }
+  };
+  var DATETIME_PATTERN = /^(\d{4,})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/i;
+  function parseDatetime(value) {
+    const m = DATETIME_PATTERN.exec((value || "").trim());
+    if (!m)
+      return null;
+    const [, y, mo, d, h, mi, s = "0", fraction = "", zone = "Z"] = m;
+    let ms = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s, Math.floor(+("0" + (fraction || ".0")) * 1e3));
+    if (zone.toUpperCase() !== "Z") {
+      const sign = zone[0] === "-" ? -1 : 1;
+      const digits = zone.slice(1).replace(":", "");
+      ms -= sign * (+digits.slice(0, 2) * 60 + +digits.slice(2)) * 6e4;
+    }
+    return isNaN(ms) ? null : { ms, fraction };
+  }
+  function wallClockToUtc(wallClockMs, tz) {
+    const offsetAt = (ms) => zonedParts(new Date(ms), tz).offset * 6e4;
+    const day = 864e5;
+    const before = offsetAt(wallClockMs - day);
+    const after = offsetAt(wallClockMs + day);
+    const candidates = [wallClockMs - before, wallClockMs - after].filter(
+      (ms, i) => offsetAt(ms) === (i === 0 ? before : after)
+    );
+    return candidates.length ? Math.min(...candidates) : wallClockMs - before;
+  }
+  function datetimeLocalValue(ms, fraction, tz, step) {
+    const p = zonedParts(new Date(ms), tz === TZ_OFF ? TZ_UTC : tz);
+    let text = `${p.year.padStart(4, "0")}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+    if (step < 60)
+      text += `:${p.second}`;
+    if (step < 1 && fraction)
+      text += fraction;
+    return text;
+  }
+  function utcIsoString(ms, fraction) {
+    const iso = new Date(ms).toISOString();
+    return iso.slice(0, 19) + (fraction.length > 4 ? fraction : fraction ? iso.slice(19, 23) : "") + "Z";
+  }
+  function zoneHint(tz, ms) {
+    if (tz === TZ_OFF)
+      return "Time zone: UTC (as stored)";
+    if (tz === TZ_UTC)
+      return "Time zone: UTC";
+    const offset = formatOffset(zonedParts(new Date(ms != null ? ms : Date.now()), tz).offset);
+    return `Time zone: ${tzLabel(tz)} (UTC${offset})`;
+  }
+  function syncZonedInputs() {
+    document.querySelectorAll("input[data-zoned-datetime]").forEach((el) => {
+      var _a3;
+      return (_a3 = el._zonedSync) == null ? void 0 : _a3.call(el);
+    });
+  }
+  Hooks.ZonedDatetimeInput = {
+    mounted() {
+      this.input = document.getElementById(this.el.dataset.zonedInput);
+      this.hint = document.getElementById(this.el.dataset.zonedHint);
+      this.el._zonedSync = () => this.sync();
+      this.serverValue = this.el.dataset.serverValue;
+      const onEdit = (e) => {
+        e.stopPropagation();
+        this.write();
+      };
+      this.input.addEventListener("input", onEdit);
+      this.input.addEventListener("change", onEdit);
+      this.sync();
+    },
+    // The input is phx-update="ignore", so LiveView leaves its value alone and only passes on
+    // data-server-value. A change there is the server setting a new value: take it.
+    updated() {
+      if (this.el.dataset.serverValue === this.serverValue)
+        return;
+      this.serverValue = this.el.dataset.serverValue;
+      this.el.value = this.serverValue || "";
+      this.sync();
+    },
+    step() {
+      const step = parseFloat(this.input.getAttribute("step"));
+      return isNaN(step) ? 60 : step;
+    },
+    // Hidden value -> visible input and hint.
+    sync() {
+      const tz = getDisplayTimeZone();
+      const parsed = parseDatetime(this.el.value);
+      if (parsed) {
+        const text = datetimeLocalValue(parsed.ms, parsed.fraction, tz, this.step());
+        if (this.input.value !== text)
+          this.input.value = text;
+      } else if (!this.el.value && this.input.value) {
+        this.input.value = "";
+      }
+      this.hint.textContent = zoneHint(tz, parsed == null ? void 0 : parsed.ms);
+    },
+    // Visible input -> hidden value, then tell LiveView.
+    write() {
+      const tz = getDisplayTimeZone();
+      const typed = this.input.value;
+      const wallClock = parseDatetime(typed);
+      let value = typed;
+      let ms = null;
+      if (wallClock && tz !== TZ_OFF) {
+        ms = wallClockToUtc(wallClock.ms, tz);
+        value = utcIsoString(ms, wallClock.fraction);
+      } else if (wallClock) {
+        ms = wallClock.ms;
+      }
+      this.hint.textContent = zoneHint(tz, ms);
+      if (this.el.value === value)
+        return;
+      this.el.value = value;
+      this.el.dispatchEvent(new Event("input", { bubbles: true }));
     }
   };
   Hooks.PositionAbove = {

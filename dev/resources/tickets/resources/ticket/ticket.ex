@@ -18,7 +18,7 @@ defmodule Demo.Tickets.Ticket do
 
   admin do
     show_action :read
-    table_columns [:id, :representative, :reporter, :reporter_id, :subject, :status, :description, :reporter_name, :service_window]
+    table_columns [:id, :representative, :reporter, :reporter_id, :subject, :status, :description, :reporter_name, :due_at, :service_window]
     format_fields [
       description: {AdminFieldFormats, :format_field, [:description]},
       inserted_at: {AdminFieldFormats, :format_field, [:inserted_at]},
@@ -94,6 +94,19 @@ defmodule Demo.Tickets.Ticket do
       ]
     end
 
+    # Datetime arguments, to try the timezone picker on a read.
+    read :due_between do
+      argument :from, :utc_datetime
+      argument :to, :utc_datetime
+
+      filter expr(
+               (is_nil(^arg(:from)) or due_at >= ^arg(:from)) and
+                 (is_nil(^arg(:to)) or due_at < ^arg(:to))
+             )
+
+      pagination offset?: true, countable: true, required?: false, default_limit: 25
+    end
+
     read :keyset do
       pagination [
         keyset?: true,
@@ -102,7 +115,7 @@ defmodule Demo.Tickets.Ticket do
     end
 
     create :open do
-      accept [:subject, :metadata, :metadatas]
+      accept [:subject, :metadata, :metadatas, :due_at]
       primary? true
       argument :representative, :map, allow_nil?: false
       argument :organization, :map, allow_nil?: false
@@ -165,6 +178,29 @@ defmodule Demo.Tickets.Ticket do
     destroy :destroy do
       primary? true
     end
+
+    # A datetime argument, to try the timezone picker on a destroy.
+    destroy :destroy_if_due_before do
+      require_atomic? false
+      argument :due_before, :utc_datetime, allow_nil?: false
+
+      validate fn changeset, _context ->
+        due_at = changeset.data.due_at
+        due_before = Ash.Changeset.get_argument(changeset, :due_before)
+
+        cond do
+          # Not given yet (the form is built before anything is typed): allow_nil? reports it.
+          is_nil(due_before) ->
+            :ok
+
+          due_at && DateTime.compare(due_at, due_before) == :lt ->
+            :ok
+
+          true ->
+            {:error, field: :due_before, message: "the ticket is not due before this time", value: due_before}
+        end
+      end
+    end
   end
 
   postgres do
@@ -205,6 +241,11 @@ defmodule Demo.Tickets.Ticket do
     end
 
     attribute :photo_path, :string, public?: true, writable?: false
+
+    # An editable datetime, to try the timezone picker on creates and updates.
+    attribute :due_at, :utc_datetime do
+      public? true
+    end
 
     # A datetime range, to try the timezone picker on. Set by the seeds: the admin has no range
     # input yet.
