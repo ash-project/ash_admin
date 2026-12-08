@@ -104,7 +104,7 @@ Datetimes are shown as stored (usually UTC) by default. To let users pick the ti
 config :ash_admin, :timezone_picker, true
 ```
 
-This adds a searchable timezone dropdown to the sidebar. The conversion happens in the browser, so no time zone database is needed on the server. The list starts with Off (the default, which shows values exactly as stored), UTC and the browser's own time zone, followed by every other zone. The choice is remembered per browser (in `localStorage`). It only affects how `DateTime` values are displayed: `NaiveDateTime` values, form inputs and filters are left as they are.
+This adds a searchable timezone dropdown to the sidebar. The conversion happens in the browser, so no time zone database is needed on the server. The list starts with Off (the default, which shows values exactly as stored), UTC and the browser's own time zone, followed by every other zone. The choice is remembered per browser (in `localStorage`). It only affects how `DateTime` values are displayed, including the bounds of datetime ranges (`Ash.Type.Range`): `NaiveDateTime` values, form inputs and filters are left as they are.
 
 ## Tenant Selection
 

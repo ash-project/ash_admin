@@ -39,7 +39,30 @@ defmodule AshAdmin.Components.Resource.Helpers.FormatHelper do
     end
   end
 
+  def format_value(%Ash.Range{} = range), do: range(range)
   def format_value(value), do: Phoenix.HTML.Safe.to_iodata(value)
+
+  @doc """
+  Renders an `Ash.Range` in interval notation, such as `[2026-12-05T13:19:59Z, ∞)`. Each bound
+  is rendered as a single value would be, so `DateTime` bounds follow the time zone picker.
+  """
+  def range(%Ash.Range{empty?: true}), do: {:safe, "empty"}
+
+  def range(%Ash.Range{lower: lower, upper: upper, bounds: bounds}) do
+    [lower_bracket, upper_bracket] = bounds |> Atom.to_string() |> String.graphemes()
+
+    {:safe,
+     [
+       lower_bracket,
+       range_bound(lower, "-∞"),
+       ", ",
+       range_bound(upper, "∞"),
+       upper_bracket
+     ]}
+  end
+
+  defp range_bound(nil, unbounded), do: unbounded
+  defp range_bound(value, _unbounded), do: item_to_iodata(value)
 
   @doc """
   Renders a `DateTime` as a `<time>` element. The text is the stored value, as before, and the
@@ -66,6 +89,7 @@ defmodule AshAdmin.Components.Resource.Helpers.FormatHelper do
     end
   end
 
+  defp item_to_iodata(%Ash.Range{} = item), do: item |> range() |> elem(1)
   defp item_to_iodata(item) when is_binary(item), do: Phoenix.HTML.Safe.to_iodata(item)
   defp item_to_iodata(item) when is_list(item), do: Phoenix.HTML.Safe.to_iodata(inspect(item))
 

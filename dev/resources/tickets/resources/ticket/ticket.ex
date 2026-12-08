@@ -18,7 +18,7 @@ defmodule Demo.Tickets.Ticket do
 
   admin do
     show_action :read
-    table_columns [:id, :representative, :reporter, :reporter_id, :subject, :status, :description, :reporter_name]
+    table_columns [:id, :representative, :reporter, :reporter_id, :subject, :status, :description, :reporter_name, :service_window]
     format_fields [
       description: {AdminFieldFormats, :format_field, [:description]},
       inserted_at: {AdminFieldFormats, :format_field, [:inserted_at]},
@@ -205,6 +205,14 @@ defmodule Demo.Tickets.Ticket do
     end
 
     attribute :photo_path, :string, public?: true, writable?: false
+
+    # A datetime range, to try the timezone picker on. Set by the seeds: the admin has no range
+    # input yet.
+    attribute :service_window, :range do
+      public? true
+      writable? false
+      constraints inner_type: :utc_datetime_usec
+    end
 
     timestamps()
   end

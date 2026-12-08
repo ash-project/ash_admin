@@ -96,6 +96,64 @@ defmodule AshAdmin.Test.Components.Resource.Helpers.FormatHelperTest do
     end
   end
 
+  describe "range formatting" do
+    @range_attribute %{name: :window, type: Ash.Type.Range}
+
+    defp format_range(range) do
+      assert {:safe, iodata} =
+               FormatHelper.format_attribute([], %{window: range}, @range_attribute)
+
+      IO.iodata_to_binary(iodata)
+    end
+
+    test "renders a datetime range in interval notation" do
+      range = %Ash.Range{
+        lower: ~U[2026-12-05 22:30:00Z],
+        upper: ~U[2026-12-06 06:30:00Z],
+        bounds: :"[)"
+      }
+
+      assert format_range(range) == "[2026-12-05T22:30:00Z, 2026-12-06T06:30:00Z)"
+    end
+
+    test "marks each datetime bound for the browser when the timezone picker is enabled" do
+      enable_timezone_picker(%{})
+
+      range = %Ash.Range{lower: ~U[2026-12-05 22:30:00Z], upper: nil, bounds: :"(]"}
+
+      assert format_range(range) ==
+               ~s|(<time datetime="2026-12-05T22:30:00Z" title="2026-12-05T22:30:00Z" data-utc-datetime>2026-12-05T22:30:00Z</time>, ∞]|
+    end
+
+    test "renders unbounded and empty ranges" do
+      assert format_range(%Ash.Range{lower: nil, upper: 10, bounds: :"[)"}) == "[-∞, 10)"
+      assert format_range(Ash.Range.empty()) == "empty"
+    end
+
+    test "escapes bounds" do
+      assert format_range(%Ash.Range{lower: "<a>", upper: "b", bounds: :"[]"}) ==
+               "[&lt;a&gt;, b]"
+    end
+
+    test "renders each range in an array" do
+      enable_timezone_picker(%{})
+
+      record = %{
+        windows: [
+          %Ash.Range{lower: ~U[2026-12-05 22:30:00Z], upper: ~U[2026-12-06 06:30:00Z]}
+        ]
+      }
+
+      attribute = %{name: :windows, type: {:array, Ash.Type.Range}}
+      assert {:safe, iodata} = FormatHelper.format_attribute([], record, attribute)
+      html = IO.iodata_to_binary(iodata)
+
+      assert html =~ ~s|[<time datetime="2026-12-05T22:30:00Z"|
+      assert html =~ ~s|</time>, <time datetime="2026-12-06T06:30:00Z"|
+      assert html =~ ~s|</time>)|
+    end
+  end
+
   describe "array formatting" do
     test "renders {:array, :integer} with negative integers without crashing" do
       record = %{numbers: [-3, 0, 3, 7]}
