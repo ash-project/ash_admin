@@ -104,6 +104,8 @@ Datetimes are shown as stored (usually UTC) by default. To let users pick the ti
 config :ash_admin, :timezone_picker, true
 ```
 
+`mix ash_admin.install` (and `mix igniter.install ash_admin`) sets this for new apps. It is off for apps that don't set it, so upgrading AshAdmin doesn't change an existing app.
+
 This adds a searchable timezone dropdown to the sidebar. The conversion happens in the browser, so no time zone database is needed on the server. The list starts with Off (the default, which shows values exactly as stored), UTC and the browser's own time zone, followed by every other zone. The choice is remembered per browser (in `localStorage`). It applies to `DateTime` values, including the bounds of datetime ranges (`Ash.Type.Range`), and to the datetime inputs in create, update, destroy and read action forms. A time typed into one of those inputs is in the picked zone, and a grey note under the input names the zone. On Off, a typed time is read as UTC, as it is without the picker. `NaiveDateTime` values and the table's column filters are left as they are.
 
 ## Tenant Selection
