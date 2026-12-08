@@ -103,7 +103,41 @@ defmodule AshAdmin.Test.PageLiveTest do
     end
   end
 
-  describe "display timezone" do
+  describe "display timezone, disabled (the default)" do
+    test "the sidebar has no timezone picker", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/api/admin")
+
+      refute has_element?(view, "#sidebar-timezone-desktop")
+      refute has_element?(view, "[phx-hook=TimezonePicker]")
+    end
+
+    test "datetimes are not marked for the browser to convert", %{conn: conn} do
+      post =
+        AshAdmin.Test.Post
+        |> Ash.Changeset.for_create(:create, %{
+          body: "dated",
+          expires_at: ~U[2026-12-05 13:19:59.104287Z]
+        })
+        |> Ash.create!()
+
+      {:ok, view, html} =
+        live(
+          conn,
+          "/api/admin?domain=Domain&resource=Post&action_type=read&primary_key=#{post.id}"
+        )
+
+      refute has_element?(view, "time[data-utc-datetime]")
+      assert html =~ "2026-12-05"
+    end
+  end
+
+  describe "display timezone, enabled" do
+    setup do
+      Application.put_env(:ash_admin, :timezone_picker, true)
+      on_exit(fn -> Application.delete_env(:ash_admin, :timezone_picker) end)
+      :ok
+    end
+
     test "the sidebar has a timezone picker that starts on UTC", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/api/admin")
 
@@ -139,7 +173,6 @@ defmodule AshAdmin.Test.PageLiveTest do
              )
     end
   end
-
 
   test "generates a fresh per-request csp nonce (never the old published constant)" do
     html =

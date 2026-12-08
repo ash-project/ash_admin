@@ -211,8 +211,9 @@ defmodule AshAdmin.Components.Sidebar do
         {render_tenant(assigns)}
       </div>
 
-      <%!-- Display time zone. Only the browser knows it, so the TimezonePicker hook owns it. --%>
-      <div id={"sidebar-timezone-#{@variant}"}>
+      <%!-- Display time zone. Only the browser knows it, so the TimezonePicker hook owns it.
+           Off unless `config :ash_admin, :timezone_picker, true`. --%>
+      <div :if={AshAdmin.timezone_picker?()} id={"sidebar-timezone-#{@variant}"}>
         <span
           id={"timezone-picker-#{@variant}-heading"}
           class="text-xs font-semibold text-slate-500 uppercase tracking-wider"

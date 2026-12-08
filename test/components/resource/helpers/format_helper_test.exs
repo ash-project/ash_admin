@@ -3,9 +3,16 @@
 # SPDX-License-Identifier: MIT
 
 defmodule AshAdmin.Test.Components.Resource.Helpers.FormatHelperTest do
-  use ExUnit.Case, async: true
+  # Toggles the global `:timezone_picker` config.
+  use ExUnit.Case, async: false
 
   alias AshAdmin.Components.Resource.Helpers.FormatHelper
+
+  defp enable_timezone_picker(_context) do
+    Application.put_env(:ash_admin, :timezone_picker, true)
+    on_exit(fn -> Application.delete_env(:ash_admin, :timezone_picker) end)
+    :ok
+  end
 
   describe "format_attribute/3" do
     setup do
@@ -28,6 +35,14 @@ defmodule AshAdmin.Test.Components.Resource.Helpers.FormatHelperTest do
     end
 
     test "format without given formats", %{record: record, attribute: attribute} do
+      assert "2024-11-09T19:49:30.885627Z" == FormatHelper.format_attribute([], record, attribute)
+    end
+
+    test "format without given formats, with the timezone picker enabled", %{
+      record: record,
+      attribute: attribute
+    } do
+      enable_timezone_picker(%{})
       assert {:safe, iodata} = FormatHelper.format_attribute([], record, attribute)
 
       assert IO.iodata_to_binary(iodata) ==
@@ -41,6 +56,8 @@ defmodule AshAdmin.Test.Components.Resource.Helpers.FormatHelperTest do
   end
 
   describe "datetime formatting" do
+    setup :enable_timezone_picker
+
     test "marks a DateTime for the browser to show in the picked time zone" do
       assert {:safe, iodata} = FormatHelper.datetime(~U[2026-12-05 13:19:59Z])
 
@@ -64,6 +81,18 @@ defmodule AshAdmin.Test.Components.Resource.Helpers.FormatHelperTest do
 
       assert html =~ ~s(<time datetime="2026-12-05T13:19:59Z")
       assert html =~ ~s(</time>, <time datetime="2026-12-06T00:00:00Z")
+    end
+  end
+
+  describe "datetime formatting with the timezone picker disabled (the default)" do
+    test "leaves each DateTime in an array as plain text" do
+      record = %{at: [~U[2026-12-05 13:19:59Z], ~U[2026-12-06 00:00:00Z]]}
+      attribute = %{name: :at, type: {:array, Ash.Type.UtcDatetime}}
+
+      assert {:safe, iodata} = FormatHelper.format_attribute([], record, attribute)
+
+      assert IO.iodata_to_binary(iodata) ==
+               "2026-12-05T13:19:59Z, 2026-12-06T00:00:00Z"
     end
   end
 

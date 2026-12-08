@@ -96,6 +96,16 @@ The sidebar, the page header and the browser tab show "Ash Admin" by default. Se
 config :ash_admin, :title, "Acme Back Office"
 ```
 
+## Timezone Picker
+
+Datetimes are shown as stored (usually UTC) by default. To let users pick the time zone that `DateTime` values are displayed in, enable the timezone picker:
+
+```elixir
+config :ash_admin, :timezone_picker, true
+```
+
+This adds a searchable timezone dropdown to the sidebar. The conversion happens in the browser, so no time zone database is needed on the server. The choice is remembered per browser (in `localStorage`) and defaults to UTC. It only affects how `DateTime` values are displayed: `NaiveDateTime` values, form inputs and filters are left as they are.
+
 ## Tenant Selection
 
 By default, the tenant field in the admin navbar is a free-text input. You can configure a `list_tenants` MFA (module, function, args) to provide a better tenant selection experience.
