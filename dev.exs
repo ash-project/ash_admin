@@ -15,6 +15,8 @@ Application.put_env(:ash_admin, DemoWeb.Endpoint,
   pubsub_server: Demo.PubSub
 )
 
+Application.put_env(:ash_admin, :timezone_picker, true)
+
 defmodule DemoWeb.Router do
   use Phoenix.Router
 

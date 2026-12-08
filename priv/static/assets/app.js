@@ -33695,12 +33695,14 @@ ${text}</tr>
     }
   };
   var TZ_STORAGE_KEY = "ash_admin_timezone";
-  var TZ_DEFAULT = "UTC";
+  var TZ_OFF = "off";
+  var TZ_DEFAULT = TZ_OFF;
+  var TZ_UTC = "UTC";
   var BROWSER_TZ = (() => {
     try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone || TZ_DEFAULT;
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
     } catch (_e) {
-      return TZ_DEFAULT;
+      return null;
     }
   })();
   var tzFormatters = /* @__PURE__ */ new Map();
@@ -33736,7 +33738,7 @@ ${text}</tr>
       tz = window.localStorage.getItem(TZ_STORAGE_KEY);
     } catch (_e) {
     }
-    return tz && isValidTimeZone(tz) ? tz : TZ_DEFAULT;
+    return tz && (tz === TZ_OFF || isValidTimeZone(tz)) ? tz : TZ_DEFAULT;
   }
   function zonedParts(date, tz) {
     const p = {};
@@ -33768,7 +33770,7 @@ ${text}</tr>
     if (el._tzText === void 0 || el.textContent !== el._tzText) {
       el._serverText = el.textContent;
     }
-    const text = tz === TZ_DEFAULT ? el._serverText : formatInTimeZone(iso, tz) || el._serverText;
+    const text = tz === TZ_OFF ? el._serverText : formatInTimeZone(iso, tz) || el._serverText;
     if (el.textContent !== text)
       el.textContent = text;
     el._tzKey = key;
@@ -33808,6 +33810,8 @@ ${text}</tr>
     "Pacific/Truk": "Chuuk"
   };
   function tzLabel(tz) {
+    if (tz === TZ_OFF)
+      return "Off";
     const label = tz.replace(/_/g, " ");
     return TZ_CURRENT_NAMES[tz] ? `${label} (${TZ_CURRENT_NAMES[tz]})` : label;
   }
@@ -33870,7 +33874,7 @@ ${text}</tr>
       setDisplayTimeZone(tz);
       this.close();
     },
-    // Every zone with its current offset. The browser's zone and UTC lead the list.
+    // Every zone with its current offset. Off, UTC and the browser's zone lead the list.
     zoneEntries() {
       let all = [];
       try {
@@ -33881,7 +33885,7 @@ ${text}</tr>
       const entry = (tz, note) => {
         let offset = "";
         try {
-          offset = tz === TZ_DEFAULT ? "" : formatOffset(zonedParts(now, tz).offset);
+          offset = tz === TZ_OFF ? "" : formatOffset(zonedParts(now, tz).offset);
         } catch (_e) {
           return null;
         }
@@ -33890,15 +33894,14 @@ ${text}</tr>
           tz,
           name: name2,
           note,
-          offset: "UTC" + offset,
-          haystack: [tz, name2, "utc" + offset, "gmt" + offset, note || ""].join(" ").toLowerCase()
+          offset: tz === TZ_OFF ? "" : "UTC" + offset,
+          haystack: (tz === TZ_OFF ? [name2, "stored", note || ""] : [tz, name2, "utc" + offset, "gmt" + offset, note || ""]).join(" ").toLowerCase()
         };
       };
-      const suggested = [];
-      if (BROWSER_TZ !== TZ_DEFAULT)
+      const suggested = [entry(TZ_OFF, "Default \xB7 as stored"), entry(TZ_UTC, null)];
+      if (BROWSER_TZ && BROWSER_TZ !== TZ_UTC)
         suggested.push(entry(BROWSER_TZ, "Browser"));
-      suggested.push(entry(TZ_DEFAULT, "Default"));
-      const rest = all.filter((tz) => tz !== BROWSER_TZ && tz !== TZ_DEFAULT).map((tz) => entry(tz, null));
+      const rest = all.filter((tz) => tz !== BROWSER_TZ && tz !== TZ_UTC).map((tz) => entry(tz, null));
       return { suggested: suggested.filter(Boolean), rest: rest.filter(Boolean) };
     },
     // Fills the list for the current search. `active` is the index of the highlighted option, or
@@ -33952,7 +33955,7 @@ ${text}</tr>
             name2.classList.add("font-semibold", "text-white");
           const meta2 = document.createElement("span");
           meta2.className = "shrink-0 text-xs text-slate-500";
-          meta2.textContent = e.note && e.tz !== TZ_DEFAULT ? `${e.note} \xB7 ${e.offset}` : e.note || e.offset;
+          meta2.textContent = e.note && e.offset ? `${e.note} \xB7 ${e.offset}` : e.note || e.offset;
           li.append(name2, meta2);
           this.list.appendChild(li);
           this.items.push(li);

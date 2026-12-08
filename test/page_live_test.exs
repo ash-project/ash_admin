@@ -138,7 +138,7 @@ defmodule AshAdmin.Test.PageLiveTest do
       :ok
     end
 
-    test "the sidebar has a timezone picker that starts on UTC", %{conn: conn} do
+    test "the sidebar has a timezone picker that starts on Off", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/api/admin")
 
       assert has_element?(
@@ -146,7 +146,7 @@ defmodule AshAdmin.Test.PageLiveTest do
                "#sidebar-timezone-desktop #timezone-picker-desktop[phx-hook=TimezonePicker]"
              )
 
-      assert has_element?(view, "#timezone-picker-desktop [data-tz-label]", "UTC")
+      assert has_element?(view, "#timezone-picker-desktop [data-tz-label]", "Off")
       assert has_element?(view, "#timezone-picker-desktop input[data-tz-search]")
       assert has_element?(view, "#timezone-picker-mobile[phx-hook=TimezonePicker]")
     end

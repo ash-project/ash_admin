@@ -327,16 +327,19 @@ Hooks.Tenant = {
 // The server renders each DateTime as <time datetime="…" data-utc-datetime>…</time>, with the
 // stored (UTC) value as text. When another zone is picked in the sidebar, the text is rewritten in
 // that zone, in the same ISO 8601 format with its offset. The browser has the time zone database,
-// so the server needs none. The choice is kept in localStorage; "UTC" leaves the text untouched.
+// so the server needs none. The choice is kept in localStorage; "Off" (the default) leaves the
+// text as the server rendered it, which suits apps that don't store datetimes in UTC.
 
 const TZ_STORAGE_KEY = "ash_admin_timezone";
-const TZ_DEFAULT = "UTC";
+const TZ_OFF = "off";
+const TZ_DEFAULT = TZ_OFF;
+const TZ_UTC = "UTC";
 
 const BROWSER_TZ = (() => {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || TZ_DEFAULT;
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
   } catch (_e) {
-    return TZ_DEFAULT;
+    return null;
   }
 })();
 
@@ -375,7 +378,7 @@ function getDisplayTimeZone() {
   try {
     tz = window.localStorage.getItem(TZ_STORAGE_KEY);
   } catch (_e) {}
-  return tz && isValidTimeZone(tz) ? tz : TZ_DEFAULT;
+  return tz && (tz === TZ_OFF || isValidTimeZone(tz)) ? tz : TZ_DEFAULT;
 }
 
 // The wall-clock parts of `date` in `tz`, and that zone's UTC offset at that moment in minutes.
@@ -417,7 +420,7 @@ function applyTimeZone(el, tz) {
     el._serverText = el.textContent;
   }
 
-  const text = tz === TZ_DEFAULT ? el._serverText : formatInTimeZone(iso, tz) || el._serverText;
+  const text = tz === TZ_OFF ? el._serverText : formatInTimeZone(iso, tz) || el._serverText;
   if (el.textContent !== text) el.textContent = text;
   el._tzKey = key;
   el._tzText = text;
@@ -460,6 +463,7 @@ const TZ_CURRENT_NAMES = {
 };
 
 function tzLabel(tz) {
+  if (tz === TZ_OFF) return "Off";
   const label = tz.replace(/_/g, " ");
   return TZ_CURRENT_NAMES[tz] ? `${label} (${TZ_CURRENT_NAMES[tz]})` : label;
 }
@@ -532,7 +536,7 @@ Hooks.TimezonePicker = {
     this.close();
   },
 
-  // Every zone with its current offset. The browser's zone and UTC lead the list.
+  // Every zone with its current offset. Off, UTC and the browser's zone lead the list.
   zoneEntries() {
     let all = [];
     try {
@@ -542,7 +546,7 @@ Hooks.TimezonePicker = {
     const entry = (tz, note) => {
       let offset = "";
       try {
-        offset = tz === TZ_DEFAULT ? "" : formatOffset(zonedParts(now, tz).offset);
+        offset = tz === TZ_OFF ? "" : formatOffset(zonedParts(now, tz).offset);
       } catch (_e) {
         return null;
       }
@@ -551,16 +555,20 @@ Hooks.TimezonePicker = {
         tz,
         name,
         note,
-        offset: "UTC" + offset,
-        haystack: [tz, name, "utc" + offset, "gmt" + offset, note || ""].join(" ").toLowerCase(),
+        offset: tz === TZ_OFF ? "" : "UTC" + offset,
+        haystack: (tz === TZ_OFF
+          ? [name, "stored", note || ""]
+          : [tz, name, "utc" + offset, "gmt" + offset, note || ""]
+        )
+          .join(" ")
+          .toLowerCase(),
       };
     };
 
-    const suggested = [];
-    if (BROWSER_TZ !== TZ_DEFAULT) suggested.push(entry(BROWSER_TZ, "Browser"));
-    suggested.push(entry(TZ_DEFAULT, "Default"));
+    const suggested = [entry(TZ_OFF, "Default · as stored"), entry(TZ_UTC, null)];
+    if (BROWSER_TZ && BROWSER_TZ !== TZ_UTC) suggested.push(entry(BROWSER_TZ, "Browser"));
     const rest = all
-      .filter((tz) => tz !== BROWSER_TZ && tz !== TZ_DEFAULT)
+      .filter((tz) => tz !== BROWSER_TZ && tz !== TZ_UTC)
       .map((tz) => entry(tz, null));
     return { suggested: suggested.filter(Boolean), rest: rest.filter(Boolean) };
   },
@@ -628,7 +636,7 @@ Hooks.TimezonePicker = {
 
         const meta = document.createElement("span");
         meta.className = "shrink-0 text-xs text-slate-500";
-        meta.textContent = e.note && e.tz !== TZ_DEFAULT ? `${e.note} · ${e.offset}` : e.note || e.offset;
+        meta.textContent = e.note && e.offset ? `${e.note} · ${e.offset}` : e.note || e.offset;
 
         li.append(name, meta);
         this.list.appendChild(li);

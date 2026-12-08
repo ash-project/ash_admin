@@ -234,7 +234,7 @@ defmodule AshAdmin.Components.Sidebar do
             aria-labelledby={"timezone-picker-#{@variant}-heading timezone-picker-#{@variant}-label"}
             class="w-full flex items-center justify-between gap-2 px-2 py-1.5 text-sm text-left rounded-md bg-slate-800 border border-slate-700 text-slate-300 hover:text-white focus:outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-500"
           >
-            <span id={"timezone-picker-#{@variant}-label"} data-tz-label class="truncate">UTC</span>
+            <span id={"timezone-picker-#{@variant}-label"} data-tz-label class="truncate">Off</span>
             <AshAdmin.CoreComponents.icon
               name="hero-chevron-up-down-mini"
               class="h-4 w-4 shrink-0 text-slate-500"
