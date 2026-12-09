@@ -1002,6 +1002,66 @@ defmodule AshAdmin.Components.Resource.Form do
     end
   end
 
+  # With the timezone picker on, a datetime is typed in the picked time zone. The visible
+  # input has no name, so it is never submitted: the ZonedDatetimeInput hook (app.js) converts
+  # what is typed to a UTC ISO 8601 string in the hidden input, which is. With the picker on
+  # Off, the typed wall-clock time is passed through unchanged and read as UTC, as before.
+  # The hint under the input says which zone a typed time is in.
+  #
+  # Both inputs are phx-update="ignore": the form doesn't render params back on validate, so a
+  # re-render would otherwise put the first value back over what was typed. LiveView still
+  # merges data-* attributes, so a value the server does change reaches the hook through
+  # data-server-value.
+  defp render_zoned_datetime_input(assigns) do
+    id = assigns.id || assigns.form.id <> "_#{assigns.attribute.name}"
+    value = value(assigns.value, assigns.form, assigns.attribute)
+
+    assigns =
+      assign(assigns,
+        input_id: id,
+        value_id: id <> "_value",
+        hint_id: id <> "_tz_hint",
+        hidden_value: zoned_hidden_value(value),
+        visible_value: value
+      )
+
+    ~H"""
+    <div>
+      <input
+        type="hidden"
+        id={@value_id}
+        name={@name || @form.name <> "[#{@attribute.name}]"}
+        value={@hidden_value}
+        data-server-value={@hidden_value}
+        phx-update="ignore"
+        phx-hook="ZonedDatetimeInput"
+        data-zoned-input={@input_id}
+        data-zoned-hint={@hint_id}
+        data-zoned-datetime
+      />
+      <div id={@input_id <> "_zoned"} phx-update="ignore">
+        <.input
+          type="datetime-local"
+          value={@visible_value}
+          name={nil}
+          id={@input_id}
+          step={@step}
+          aria-describedby={@hint_id}
+        />
+        <p id={@hint_id} class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Time zone: UTC
+        </p>
+      </div>
+    </div>
+    """
+  end
+
+  defp zoned_hidden_value(%DateTime{} = value), do: DateTime.to_iso8601(value)
+  defp zoned_hidden_value(%NaiveDateTime{} = value), do: NaiveDateTime.to_iso8601(value)
+  defp zoned_hidden_value(nil), do: ""
+  defp zoned_hidden_value(value) when is_binary(value), do: value
+  defp zoned_hidden_value(_), do: ""
+
   defp datetime_step(resource, attribute) do
     case AshAdmin.Resource.field(resource, attribute.name) do
       %{datetime_step: datetime_step} ->
@@ -1058,15 +1118,19 @@ defmodule AshAdmin.Components.Resource.Form do
         id: id
       )
 
-    ~H"""
-    <.input
-      type="datetime-local"
-      value={value(@value, @form, @attribute)}
-      name={@name || @form.name <> "[#{@attribute.name}]"}
-      id={@id || @form.id <> "_#{@attribute.name}"}
-      step={@step}
-    />
-    """
+    if AshAdmin.timezone_picker?() do
+      render_zoned_datetime_input(assigns)
+    else
+      ~H"""
+      <.input
+        type="datetime-local"
+        value={value(@value, @form, @attribute)}
+        name={@name || @form.name <> "[#{@attribute.name}]"}
+        id={@id || @form.id <> "_#{@attribute.name}"}
+        step={@step}
+      />
+      """
+    end
   end
 
   def render_attribute_input(

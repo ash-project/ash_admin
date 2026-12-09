@@ -65,7 +65,13 @@ defmodule Demo.Seeder do
       reporter_id: reporter.id,
       representative_id: representative.id,
       organization_id: organization.id,
-      comments: []
+      comments: [],
+      due_at: ~U[2026-12-06 01:00:00Z],
+      service_window: %Ash.Range{
+        lower: ~U[2026-12-05 22:30:00.000000Z],
+        upper: ~U[2026-12-06 06:30:00.000000Z],
+        bounds: :"[)"
+      }
     })
   end
 
@@ -95,6 +101,6 @@ org = Demo.Seeder.insert_organization!("Ash Project");
 Demo.Seeder.insert_user!("Alice", "Courtney", "Lorem ipsum dolor sit amet", "Duis aute irure dolor in reprehenderit in voluptate velit esse", "123456");
 bob = Demo.Seeder.insert_customer!("Bob", "Maclean");
 carol = Demo.Seeder.insert_representative!("Carol", "White", org);
-rasha = Demo.Seeder.insert_representative!("Rasha", "Khan");
+Demo.Seeder.insert_representative!("Rasha", "Khan");
 
 Demo.Seeder.insert_ticket!("Lorem ipsum", "Duis aute irure dolor in reprehenderit in voluptate", bob, carol, org);

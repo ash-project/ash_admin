@@ -93,6 +93,51 @@ defmodule Mix.Tasks.AshAdmin.InstallTest do
     end
   end
 
+  describe "config" do
+    setup do
+      [
+        igniter:
+          test_project(
+            files: %{
+              "lib/test_web/endpoint.ex" => @endpoint,
+              "lib/test_web/router.ex" => @router_with_browser
+            }
+          )
+          |> Igniter.Project.Application.create_app(Test.Application)
+          |> apply_igniter!()
+      ]
+    end
+
+    test "turns on the timezone picker", %{igniter: igniter} do
+      diff =
+        igniter
+        |> Igniter.compose_task("ash_admin.install", [])
+        |> diff(only: "config/config.exs")
+
+      assert diff =~ "config :ash_admin, timezone_picker: true"
+    end
+
+    test "keeps a timezone_picker setting the app already has", %{igniter: igniter} do
+      igniter
+      |> Igniter.Project.Config.configure("config.exs", :ash_admin, [:timezone_picker], false)
+      |> apply_igniter!()
+      |> Igniter.compose_task("ash_admin.install", [])
+      |> diff(only: "config/config.exs")
+      |> then(fn diff ->
+        assert diff =~ "|config :ash_admin, timezone_picker: false"
+        refute diff =~ "timezone_picker: true"
+      end)
+    end
+
+    test "installation is idempotent", %{igniter: igniter} do
+      igniter
+      |> Igniter.compose_task("ash_admin.install", [])
+      |> apply_igniter!()
+      |> Igniter.compose_task("ash_admin.install", [])
+      |> assert_unchanged("config/config.exs")
+    end
+  end
+
   describe "without browser pipeline" do
     setup do
       [
