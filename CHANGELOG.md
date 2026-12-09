@@ -11,6 +11,17 @@ See [Conventional Commits](Https://conventionalcommits.org) for commit guideline
 
 <!-- changelog -->
 
+## [v1.5.1](https://github.com/ash-project/ash_admin/compare/v1.5.0...v1.5.1) (2026-12-09)
+
+
+
+
+### Bug Fixes:
+
+* sanitize the markdown editor preview (CVE-2026-135700) by Zach Daniel
+
+* use `ash_admin_tenant` for the cookie by Zach Daniel
+
 ## [v1.5.0](https://github.com/ash-project/ash_admin/compare/v1.4.0...v1.5.0) (2026-11-20)
 
 
