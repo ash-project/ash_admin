@@ -27,6 +27,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import { linter, lintKeymap } from "@codemirror/lint";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { marked } from "marked";
+import DOMPurify from "dompurify";
 
 // basicSetup minus closeBrackets (which causes cursor jumps in JSON editing)
 const editorSetup = [
@@ -184,6 +185,11 @@ Hooks.JsonView = {
   },
 };
 
+// The value comes from the record, so anyone who can write the attribute
+// controls it. marked passes raw HTML through, so sanitize before it reaches
+// the page.
+const renderMarkdown = (text) => DOMPurify.sanitize(marked.parse(text));
+
 Hooks.MarkdownEditor = {
   mounted() {
     const id = this.el.getAttribute("data-target-id");
@@ -215,7 +221,7 @@ Hooks.MarkdownEditor = {
 
     const preview = document.createElement("div");
     preview.className = "md-preview-pane prose dark:prose-invert max-w-none";
-    preview.innerHTML = marked.parse(initialValue);
+    preview.innerHTML = renderMarkdown(initialValue);
 
     wrapper.appendChild(editorPane);
     wrapper.appendChild(preview);
@@ -263,7 +269,7 @@ Hooks.MarkdownEditor = {
             const text = update.state.doc.toString();
             el.value = text;
             el.dispatchEvent(new Event("change", { bubbles: true }));
-            preview.innerHTML = marked.parse(text);
+            preview.innerHTML = renderMarkdown(text);
           }
         }),
       ],

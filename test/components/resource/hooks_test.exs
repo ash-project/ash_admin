@@ -42,4 +42,14 @@ defmodule AshAdmin.Test.Components.Resource.HooksTest do
              "#{hook} is rendered but not registered in priv/static/assets/app.js"
     end
   end
+
+  # The markdown preview renders the record's value, which whoever can write
+  # the attribute controls. marked passes raw HTML through, so the bundle must
+  # sanitize its output before assigning it to innerHTML.
+  test "the markdown preview sanitizes marked's output" do
+    app_js = AshAdmin.Layouts.render("app.js", %{})
+
+    assert app_js =~ ~r/\.sanitize\(marked\.parse\(/
+    refute app_js =~ ~r/innerHTML\s*=\s*marked\.parse\(/
+  end
 end
