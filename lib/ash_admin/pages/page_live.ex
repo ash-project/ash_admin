@@ -285,7 +285,9 @@ defmodule AshAdmin.PageLive do
       tables =
         AshAdmin.Resource.polymorphic_tables(socket.assigns.resource, socket.assigns.domains)
 
-      if table && table != "" do
+      # The table becomes the data layer's table for every query and change on
+      # this page, so only accept one the resource declares.
+      if table in tables do
         assign(socket,
           table: table,
           tables: tables,

@@ -589,4 +589,36 @@ defmodule AshAdmin.Test.PageLiveTest do
     render_patch(view, "/api/admin?domain=ManyToMany&resource=Language&action_type=read")
     refute has_element?(view, "#action-metadata")
   end
+
+  describe "the table parameter" do
+    defp table_assigns(view) do
+      %{socket: %{assigns: assigns}} = :sys.get_state(view.pid)
+      Map.take(assigns, [:table, :tables])
+    end
+
+    test "a table the resource doesn't declare is ignored", %{conn: conn} do
+      {:ok, view, _html} =
+        live(conn, "/api/admin?domain=Domain&resource=Post&action_type=read&table=secrets")
+
+      assert %{table: nil, tables: []} = table_assigns(view)
+
+      {:ok, view, _html} =
+        live(
+          conn,
+          "/api/admin?domain=ManyToMany&resource=Language&action_type=read&table=secrets"
+        )
+
+      assert %{table: "languages"} = table_assigns(view)
+    end
+
+    test "a declared polymorphic table is used", %{conn: conn} do
+      {:ok, view, _html} =
+        live(
+          conn,
+          "/api/admin?domain=ManyToMany&resource=Language&action_type=read&table=archived_languages"
+        )
+
+      assert %{table: "archived_languages"} = table_assigns(view)
+    end
+  end
 end
