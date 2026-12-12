@@ -128,6 +128,19 @@ defmodule AshAdmin.Test.PageLiveTest do
     refute other_nonce == style_nonce
   end
 
+  # Phoenix's live reloader and Tidewave inject markup before a page's last
+  # `</body>` or `</head>`, which must not be inside the inlined script.
+  test "the inlined script contains no closing head or body tags" do
+    html =
+      build_conn()
+      |> get("/api/admin")
+      |> html_response(200)
+
+    [_, script] = Regex.run(~r{<script nonce="[^"]+">(.*)</script>}s, html)
+
+    refute script =~ ~r{</(head|body)}i
+  end
+
   test "embeds user selected csp nonces" do
     html =
       build_conn()
