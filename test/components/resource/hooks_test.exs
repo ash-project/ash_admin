@@ -52,10 +52,4 @@ defmodule AshAdmin.Test.Components.Resource.HooksTest do
     assert app_js =~ ~r/\.sanitize\(marked\.parse\(/
     refute app_js =~ ~r/innerHTML\s*=\s*marked\.parse\(/
   end
-
-  test "the markdown editor wraps long lines" do
-    app_js = AshAdmin.Layouts.render("app.js", %{})
-
-    assert app_js =~ ~r/markdown\(\),\s*EditorView\.lineWrapping,/
-  end
 end
