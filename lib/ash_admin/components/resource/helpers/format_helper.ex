@@ -30,9 +30,66 @@ defmodule AshAdmin.Components.Resource.Helpers.FormatHelper do
 
   def format_array(other), do: Phoenix.HTML.Safe.to_iodata(other)
 
-  defp default_formatter(%{type: {:array, _}}), do: {__MODULE__, :format_array, []}
-  defp default_formatter(_), do: {Phoenix.HTML.Safe, :to_iodata, []}
+  @doc false
+  def format_value(%DateTime{} = datetime) do
+    if AshAdmin.timezone_picker?() do
+      datetime(datetime)
+    else
+      Phoenix.HTML.Safe.to_iodata(datetime)
+    end
+  end
 
+  def format_value(%Ash.Range{} = range), do: range(range)
+  def format_value(value), do: Phoenix.HTML.Safe.to_iodata(value)
+
+  @doc """
+  Renders an `Ash.Range` in interval notation, such as `[2026-12-05T13:19:59Z, ∞)`. Each bound
+  is rendered as a single value would be, so `DateTime` bounds follow the time zone picker.
+  """
+  def range(%Ash.Range{empty?: true}), do: {:safe, "empty"}
+
+  def range(%Ash.Range{lower: lower, upper: upper, bounds: bounds}) do
+    [lower_bracket, upper_bracket] = bounds |> Atom.to_string() |> String.graphemes()
+
+    {:safe,
+     [
+       lower_bracket,
+       range_bound(lower, "-∞"),
+       ", ",
+       range_bound(upper, "∞"),
+       upper_bracket
+     ]}
+  end
+
+  defp range_bound(nil, unbounded), do: unbounded
+  defp range_bound(value, _unbounded), do: item_to_iodata(value)
+
+  @doc """
+  Renders a `DateTime` as a `<time>` element. The text is the stored value, as before, and the
+  browser rewrites it in the time zone picked in the sidebar (see `TimezonePicker` in app.js).
+  Only used when the time zone picker is enabled (`config :ash_admin, :timezone_picker, true`).
+  """
+  def datetime(%DateTime{} = datetime) do
+    iso8601 = DateTime.to_iso8601(datetime)
+
+    {:safe, attributes} =
+      Phoenix.HTML.attributes_escape(datetime: iso8601, title: iso8601, "data-utc-datetime": true)
+
+    {:safe, ["<time", attributes, ">", Phoenix.HTML.Safe.to_iodata(datetime), "</time>"]}
+  end
+
+  defp default_formatter(%{type: {:array, _}}), do: {__MODULE__, :format_array, []}
+  defp default_formatter(_), do: {__MODULE__, :format_value, []}
+
+  defp item_to_iodata(%DateTime{} = item) do
+    if AshAdmin.timezone_picker?() do
+      item |> datetime() |> elem(1)
+    else
+      Phoenix.HTML.Safe.to_iodata(item)
+    end
+  end
+
+  defp item_to_iodata(%Ash.Range{} = item), do: item |> range() |> elem(1)
   defp item_to_iodata(item) when is_binary(item), do: Phoenix.HTML.Safe.to_iodata(item)
   defp item_to_iodata(item) when is_list(item), do: Phoenix.HTML.Safe.to_iodata(inspect(item))
 

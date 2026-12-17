@@ -210,6 +210,63 @@ defmodule AshAdmin.Components.Sidebar do
         </div>
         {render_tenant(assigns)}
       </div>
+
+      <%!-- Display time zone. Only the browser knows it, so the TimezonePicker hook owns it.
+           Off unless `config :ash_admin, :timezone_picker, true`. --%>
+      <div :if={AshAdmin.timezone_picker?()} id={"sidebar-timezone-#{@variant}"}>
+        <span
+          id={"timezone-picker-#{@variant}-heading"}
+          class="text-xs font-semibold text-slate-500 uppercase tracking-wider"
+        >
+          Timezone
+        </span>
+        <div
+          id={"timezone-picker-#{@variant}"}
+          phx-hook="TimezonePicker"
+          phx-update="ignore"
+          class="relative mt-1"
+        >
+          <button
+            type="button"
+            data-tz-toggle
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-labelledby={"timezone-picker-#{@variant}-heading timezone-picker-#{@variant}-label"}
+            class="w-full flex items-center justify-between gap-2 px-2 py-1.5 text-sm text-left rounded-md bg-slate-800 border border-slate-700 text-slate-300 hover:text-white focus:outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-500"
+          >
+            <span id={"timezone-picker-#{@variant}-label"} data-tz-label class="truncate">Off</span>
+            <AshAdmin.CoreComponents.icon
+              name="hero-chevron-up-down-mini"
+              class="h-4 w-4 shrink-0 text-slate-500"
+            />
+          </button>
+          <div
+            data-tz-popover
+            class="hidden absolute bottom-full left-0 right-0 mb-1 z-50 bg-slate-800 border border-slate-700 rounded-md shadow-lg"
+          >
+            <div class="p-1.5 border-b border-slate-700">
+              <input
+                type="text"
+                data-tz-search
+                placeholder="Search timezones"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="true"
+                aria-controls={"timezone-picker-#{@variant}-options"}
+                class="w-full text-sm rounded-md bg-slate-900 border-slate-700 text-slate-300 placeholder-slate-500 focus:border-slate-500 focus:ring-slate-500"
+              />
+            </div>
+            <ul
+              id={"timezone-picker-#{@variant}-options"}
+              data-tz-options
+              role="listbox"
+              class="max-h-64 overflow-y-auto py-1"
+            >
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
     """
   end
