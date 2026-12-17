@@ -35969,6 +35969,7 @@ ${text2}</tr>
         extensions: [
           editorSetup,
           markdown(),
+          EditorView.lineWrapping,
           darkThemeExtension(),
           cspNonceExtension(),
           EditorView.updateListener.of((update) => {

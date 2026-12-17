@@ -262,6 +262,7 @@ Hooks.MarkdownEditor = {
       extensions: [
         editorSetup,
         markdown(),
+        EditorView.lineWrapping,
         darkThemeExtension(),
         cspNonceExtension(),
         EditorView.updateListener.of((update) => {
