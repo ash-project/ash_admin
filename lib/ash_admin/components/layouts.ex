@@ -20,10 +20,14 @@ defmodule AshAdmin.Layouts do
   @external_resource js_path = Path.join(@static_path, "assets/app.js")
   @external_resource css_path = Path.join(@static_path, "assets/app.css")
 
+  # Inlined into the page, so `</head>` and `</body>` in the bundle's strings (DOMPurify) are
+  # escaped: tools that inject markup before a page's last `</head>` or `</body>`, such as
+  # Phoenix's live reloader and Tidewave, would otherwise write into the script and break it.
   @app_js """
-  #{for path <- phoenix_js_paths, do: path |> File.read!() |> String.replace("//# sourceMappingURL=", "// ")}
-  #{File.read!(js_path)}
-  """
+          #{for path <- phoenix_js_paths, do: path |> File.read!() |> String.replace("//# sourceMappingURL=", "// ")}
+          #{File.read!(js_path)}
+          """
+          |> String.replace(~r{</(head|body)}i, "<\\/\\1")
   @app_css File.read!(css_path)
 
   def render("app.js", _), do: @app_js

@@ -269,6 +269,19 @@ defmodule AshAdmin.Test.PageLiveTest do
     refute other_nonce == style_nonce
   end
 
+  # Phoenix's live reloader and Tidewave inject markup before a page's last
+  # `</body>` or `</head>`, which must not be inside the inlined script.
+  test "the inlined script contains no closing head or body tags" do
+    html =
+      build_conn()
+      |> get("/api/admin")
+      |> html_response(200)
+
+    [_, script] = Regex.run(~r{<script nonce="[^"]+">(.*)</script>}s, html)
+
+    refute script =~ ~r{</(head|body)}i
+  end
+
   test "embeds user selected csp nonces" do
     html =
       build_conn()
@@ -525,6 +538,24 @@ defmodule AshAdmin.Test.PageLiveTest do
       assert_push_event(view, "clear_tenant", %{})
     end
 
+    test "with the default actor plug, the tenant cookie is used", %{conn: conn} = context do
+      conn = put_req_cookie(conn, "tenant", "globex")
+
+      # The static render reads the tenant from the session.
+      static_html = conn |> get(notes_path("/admin")) |> html_response(200)
+      assert static_html =~ context.globex_note
+      refute static_html =~ context.acme_note
+
+      # The connected render reads it from the connect params.
+      {:ok, _view, html} =
+        conn
+        |> put_connect_params(%{"tenant" => "globex"})
+        |> live(notes_path("/admin"))
+
+      assert html =~ context.globex_note
+      refute html =~ context.acme_note
+    end
+
     test "with a custom actor plug, its tenant is used and the controls are not rendered",
          %{conn: conn} = context do
       {:ok, view, html} = live(conn, notes_path("/custom-actor-tenant/admin"))
@@ -711,5 +742,37 @@ defmodule AshAdmin.Test.PageLiveTest do
     # It belongs to that save, so it's gone once the page moves elsewhere.
     render_patch(view, "/api/admin?domain=ManyToMany&resource=Language&action_type=read")
     refute has_element?(view, "#action-metadata")
+  end
+
+  describe "the table parameter" do
+    defp table_assigns(view) do
+      %{socket: %{assigns: assigns}} = :sys.get_state(view.pid)
+      Map.take(assigns, [:table, :tables])
+    end
+
+    test "a table the resource doesn't declare is ignored", %{conn: conn} do
+      {:ok, view, _html} =
+        live(conn, "/api/admin?domain=Domain&resource=Post&action_type=read&table=secrets")
+
+      assert %{table: nil, tables: []} = table_assigns(view)
+
+      {:ok, view, _html} =
+        live(
+          conn,
+          "/api/admin?domain=ManyToMany&resource=Language&action_type=read&table=secrets"
+        )
+
+      assert %{table: "languages"} = table_assigns(view)
+    end
+
+    test "a declared polymorphic table is used", %{conn: conn} do
+      {:ok, view, _html} =
+        live(
+          conn,
+          "/api/admin?domain=ManyToMany&resource=Language&action_type=read&table=archived_languages"
+        )
+
+      assert %{table: "archived_languages"} = table_assigns(view)
+    end
   end
 end

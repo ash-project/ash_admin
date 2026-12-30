@@ -13,7 +13,13 @@ defmodule AshAdmin.ActorPlug.Plug do
   def actor_assigns(socket, session) do
     otp_app = socket.endpoint.config(:otp_app)
     domains = domains(otp_app)
-    session = Phoenix.LiveView.get_connect_params(socket) || session
+    connect_params = Phoenix.LiveView.get_connect_params(socket)
+
+    # The connect params carry the tenant cookie as "tenant", the session as "ash_admin_tenant".
+    tenant =
+      if connect_params, do: connect_params["tenant"], else: session["ash_admin_tenant"]
+
+    session = connect_params || session
 
     [
       # This plug takes the actor, authorization and tenant settings from the browser, so
@@ -26,7 +32,7 @@ defmodule AshAdmin.ActorPlug.Plug do
       actor_paused: session_bool(session["actor_paused"], true),
       actor_tenant: session["actor_tenant"],
       authorizing: session_bool(session["actor_authorizing"], false),
-      tenant: session["tenant"]
+      tenant: tenant
     ]
   end
 
@@ -36,7 +42,7 @@ defmodule AshAdmin.ActorPlug.Plug do
       case conn.cookies do
         %{"tenant" => tenant} when tenant != "undefined" ->
           conn
-          |> Plug.Conn.put_session(:tenant, tenant)
+          |> Plug.Conn.put_session(:ash_admin_tenant, tenant)
           |> Plug.Conn.assign(:tenant, tenant)
 
         _ ->

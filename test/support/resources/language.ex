@@ -36,5 +36,6 @@ defmodule AshAdmin.Test.Language do
 
   admin do
     label_field(:name)
+    polymorphic_tables(["languages", "archived_languages"])
   end
 end
