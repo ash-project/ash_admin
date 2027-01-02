@@ -80,6 +80,19 @@ if Code.ensure_loaded?(Igniter) do
       |> Spark.Igniter.prepend_to_section_order(:"Ash.Domain", [:admin])
       |> add_to_router(app_name, router)
       |> add_admin_to_all_domains(domains)
+      |> configure_defaults()
+    end
+
+    # Opt new apps in to features that are off by default, so that existing apps upgrading
+    # AshAdmin keep their behaviour. `configure_new` leaves a value the app already set alone.
+    defp configure_defaults(igniter) do
+      Igniter.Project.Config.configure_new(
+        igniter,
+        "config.exs",
+        :ash_admin,
+        [:timezone_picker],
+        true
+      )
     end
 
     defp add_admin_to_all_domains(igniter, domains) do

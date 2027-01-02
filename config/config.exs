@@ -56,7 +56,8 @@ if config_env() == :dev do
     ash_domains: [
       Demo.Accounts.Domain,
       Demo.Tickets.Domain
-    ]
+    ],
+    timezone_picker: true
 
   config :git_ops,
     mix_project: AshAdmin.MixProject,

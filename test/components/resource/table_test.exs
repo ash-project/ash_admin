@@ -20,7 +20,10 @@ defmodule AshAdmin.Test.Components.Resource.TableTest do
     relationship = Ash.Resource.Info.relationship(Profile, :language_link)
 
     render = fn load_opts ->
-      Table.render_attribute(ManyToManyDomain, profile, relationship, [], [], load_opts, nil)
+      ManyToManyDomain
+      |> Table.render_attribute(profile, relationship, [], [], load_opts, nil)
+      |> Phoenix.HTML.Safe.to_iodata()
+      |> IO.iodata_to_binary()
     end
 
     assert render.(actor: nil, tenant: nil, authorize?: false) == link.id
