@@ -239,11 +239,33 @@ defmodule AshAdmin.Helpers do
 
     indices
     |> Enum.map(&to_string/1)
-    |> Enum.map(&Map.get(indexed, &1))
-    |> Enum.reject(&is_nil/1)
-    |> Enum.with_index()
-    |> Map.new(fn {value, index} -> {to_string(index), value} end)
+    |> Enum.filter(&is_map_key(indexed, &1))
+    |> Enum.map(&Map.fetch!(indexed, &1))
+    |> to_indexed_map()
   end
+
+  # drop the `_unused_` params LiveView sends for inputs the user hasn't touched yet
+  @doc false
+  def replace_unused(params) when is_map(params) do
+    Map.to_list(params)
+    |> replace_unused()
+    |> Map.new()
+  end
+
+  def replace_unused(params) when is_list(params) do
+    params
+    |> Enum.map(&replace_unused/1)
+    |> Enum.reject(&is_nil(&1))
+  end
+
+  def replace_unused({"_unused_" <> _attr, _value}), do: nil
+
+  def replace_unused({attribute, value}) when is_map(value),
+    do: {attribute, replace_unused(value)}
+
+  def replace_unused({attribute, value}), do: {attribute, value}
+
+  def replace_unused(value), do: value
 
   @doc false
   # The resources the dashboard user can pick an actor from, as `{domain, resource}` pairs.

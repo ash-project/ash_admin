@@ -91,5 +91,26 @@ defmodule AshAdmin.HelpersTest do
                "1" => "first"
              }
     end
+
+    test "keeps rows that are still blank" do
+      map = %{"0" => nil, "1" => "second"}
+
+      assert Helpers.reorder_by_indices(map, ["1", "0"]) == %{"0" => "second", "1" => nil}
+    end
+  end
+
+  describe "replace_unused/1" do
+    test "drops the params of untouched inputs at every level" do
+      params = %{
+        "_unused_name" => "",
+        "name" => "",
+        "tags" => %{"0" => "first", "_unused_1" => "", "1" => ""}
+      }
+
+      assert Helpers.replace_unused(params) == %{
+               "name" => "",
+               "tags" => %{"0" => "first", "1" => ""}
+             }
+    end
   end
 end

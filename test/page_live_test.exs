@@ -574,6 +574,94 @@ defmodule AshAdmin.Test.PageLiveTest do
     assert has_element?(view, "input[name='form[tags][1]'][value='first']")
   end
 
+  describe "array arguments" do
+    # Adds two rows, types in them and drops the second row above the first. Browsers also send an
+    # `_unused_` param for each input the user hasn't touched, which `form/3` leaves out.
+    defp fill_and_sort_tags(view, form, name, extra \\ %{}) do
+      for _ <- 1..2 do
+        view
+        |> element("button[phx-click='append_value'][phx-value-field='tags']")
+        |> render_click()
+      end
+
+      assert has_element?(view, "input[name='#{name}[tags][1]']")
+
+      tags = %{"0" => "first", "1" => "second", "_unused_1" => ""}
+
+      view |> element(form) |> render_change(Map.put(extra, name, %{"tags" => tags}))
+
+      assert tag_values(view, name) == ["first", "second"]
+
+      swap_rows(view, name, "tags")
+
+      assert tag_values(view, name) == ["second", "first"]
+    end
+
+    defp swap_rows(view, name, field) do
+      view
+      |> element("[phx-hook='Sortable'][data-path='#{name}'][data-field='#{field}']")
+      |> render_hook("update_array_sorting", %{
+        "path" => name,
+        "field" => field,
+        "indices" => ["1", "0"]
+      })
+    end
+
+    defp tag_values(view, name, field \\ "tags") do
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("input[name^='#{name}[#{field}]']")
+      |> Enum.flat_map(&LazyHTML.attribute(&1, "value"))
+    end
+
+    test "can be sorted in a generic action's form", %{conn: conn} do
+      {:ok, view, _html} =
+        live(conn, "/api/admin?domain=Domain&resource=Post&action_type=action&action=echo_tags")
+
+      fill_and_sort_tags(view, "#generic-action-form", "form")
+
+      assert view |> form("#generic-action-form") |> render_submit() =~ "second,first"
+    end
+
+    test "can be sorted in a read action's query form", %{conn: conn} do
+      {:ok, view, _html} =
+        live(conn, "/api/admin?domain=Domain&resource=Post&action_type=read&action=by_tags")
+
+      fill_and_sort_tags(view, "form[phx-submit='save']", "query")
+    end
+
+    test "can be sorted in a calculation's form", %{conn: conn} do
+      post = Ash.create!(AshAdmin.Test.Post, %{body: "hello"})
+
+      {:ok, view, _html} =
+        live(
+          conn,
+          "/api/admin?domain=Domain&resource=Post&action_type=read&primary_key=#{post.id}"
+        )
+
+      fill_and_sort_tags(view, "#calculation-form-joined_tags", "joined_tags", %{
+        "calculation" => "joined_tags"
+      })
+
+      assert view |> form("#calculation-form-joined_tags") |> render_submit() =~ "second,first"
+    end
+
+    test "can be sorted in a calculation's form while they have their default", %{conn: conn} do
+      post = Ash.create!(AshAdmin.Test.Post, %{body: "hello"})
+
+      {:ok, view, _html} =
+        live(
+          conn,
+          "/api/admin?domain=Domain&resource=Post&action_type=read&primary_key=#{post.id}"
+        )
+
+      swap_rows(view, "joined_labels", "labels")
+
+      assert tag_values(view, "joined_labels", "labels") == ["second", "first"]
+    end
+  end
+
   # LiveView needs an id on a phx-change form to recover it after a reconnect. The test config
   # raises on one without (`:test_warnings`), so rendering the page is the regression test.
   test "a generic action's form has an id", %{conn: conn} do
