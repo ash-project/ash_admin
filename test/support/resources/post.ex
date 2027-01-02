@@ -47,11 +47,31 @@ defmodule AshAdmin.Test.Post do
       argument(:text, :string, allow_nil?: false)
       run(fn input, _context -> {:ok, input.arguments.text} end)
     end
+
+    read :by_tags do
+      argument(:tags, {:array, :string})
+    end
+
+    action :echo_tags, :string do
+      argument(:tags, {:array, :string})
+      run(fn input, _context -> {:ok, Enum.join(input.arguments.tags, ",")} end)
+    end
+  end
+
+  calculations do
+    calculate :joined_tags, :string, expr(string_join(^arg(:tags), ",")) do
+      argument(:tags, {:array, :string})
+    end
+
+    calculate :joined_labels, :string, expr(string_join(^arg(:labels), ",")) do
+      argument(:labels, {:array, :string}, default: ["first", "second"])
+    end
   end
 
   admin do
     resource_group(:group_a)
     actor?(true)
+    show_calculations([:joined_tags, :joined_labels])
   end
 
   relationships do

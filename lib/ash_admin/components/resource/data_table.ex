@@ -379,7 +379,7 @@ defmodule AshAdmin.Components.Resource.DataTable do
   end
 
   def handle_event("validate", %{"query" => query}, socket) do
-    query = AshPhoenix.Form.validate(socket.assigns.query, query)
+    query = AshPhoenix.Form.validate(socket.assigns.query, replace_unused(query))
 
     {:noreply, assign(socket, query: query)}
   end
@@ -388,7 +388,10 @@ defmodule AshAdmin.Components.Resource.DataTable do
     {:noreply,
      push_navigate(
        socket,
-       to: self_path(socket.assigns.url_path, socket.assigns.params, %{"args" => query_params})
+       to:
+         self_path(socket.assigns.url_path, socket.assigns.params, %{
+           "args" => replace_unused(query_params)
+         })
      )}
   end
 
@@ -427,6 +430,24 @@ defmodule AshAdmin.Components.Resource.DataTable do
         socket.assigns.query,
         path,
         &remove_value(&1, field, index)
+      )
+
+    {:noreply,
+     socket
+     |> assign(:query, query)}
+  end
+
+  # handle drag-and-drop reorder events from the Sortable.js LiveView hook
+  def handle_event(
+        "update_array_sorting",
+        %{"path" => path, "field" => field, "indices" => indices},
+        socket
+      ) do
+    query =
+      AshPhoenix.Form.update_form(
+        socket.assigns.query,
+        path,
+        &AshAdmin.Components.Resource.Form.sort_array_value(&1, field, indices)
       )
 
     {:noreply,

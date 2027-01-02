@@ -894,24 +894,9 @@ defmodule AshAdmin.Components.Resource.Show do
   def handle_event("validate-calculation", %{"calculation" => calculation_name} = params, socket) do
     calculation = Ash.Resource.Info.calculation(socket.assigns.resource, calculation_name)
 
-    arg_form =
-      AshPhoenix.FilterForm.Arguments.new(params[calculation_name], calculation.arguments)
-      |> to_form()
+    params = replace_unused(params[calculation_name])
 
-    show_calculations =
-      AshAdmin.Resource.show_calculations(socket.assigns.resource)
-
-    calculations =
-      socket.assigns.calculations
-      |> Map.new()
-      |> Map.put(calculation, arg_form)
-      |> Enum.sort_by(fn {calc, _form} ->
-        Enum.find_index(show_calculations, fn name ->
-          name == calc.name
-        end)
-      end)
-
-    {:noreply, assign(socket, :calculations, calculations)}
+    {:noreply, put_calculation_params(socket, calculation, params)}
   end
 
   def handle_event("calculate", %{"calculation" => calculation} = event, socket) do
@@ -932,6 +917,7 @@ defmodule AshAdmin.Components.Resource.Show do
       arguments =
         event
         |> Map.get(to_string(calculation.name), [])
+        |> replace_unused()
         |> Enum.flat_map(fn {attr, value} ->
           case Enum.find(calculation.arguments, &(to_string(&1.name) == attr)) do
             nil -> []
@@ -1049,7 +1035,7 @@ defmodule AshAdmin.Components.Resource.Show do
           to_place =
             values
             |> Map.keys()
-            |> Enum.filter(&String.match?(&1, ~r/[[:digit]]/))
+            |> Enum.filter(&String.match?(&1, ~r/^[0-9]+$/))
             |> Enum.map(&String.to_integer/1)
             |> case do
               [] -> "0"
@@ -1059,24 +1045,35 @@ defmodule AshAdmin.Components.Resource.Show do
           put_in(current_params, path_to_params ++ [to_place], to_append)
       end
 
-    arg_form =
-      AshPhoenix.FilterForm.Arguments.new(new_params, calculation.arguments)
-      |> to_form()
+    {:noreply, put_calculation_params(socket, calculation, new_params)}
+  end
 
-    show_calculations =
-      AshAdmin.Resource.show_calculations(socket.assigns.resource)
+  # handle drag-and-drop reorder events from the Sortable.js LiveView hook
+  def handle_event(
+        "update_array_sorting",
+        %{"path" => path, "field" => field, "indices" => indices},
+        socket
+      ) do
+    [calc_name | decoded_path] =
+      path
+      |> Plug.Conn.Query.decode()
+      |> decoded_to_list()
 
-    calculations =
-      socket.assigns.calculations
-      |> Map.new()
-      |> Map.put(calculation, arg_form)
-      |> Enum.sort_by(fn {calc, _form} ->
-        Enum.find_index(show_calculations, fn name ->
-          name == calc.name
-        end)
+    calculation = Ash.Resource.Info.calculation(socket.assigns.resource, calc_name)
+
+    keyed_calculations = Map.new(socket.assigns.calculations)
+
+    form = keyed_calculations[calculation]
+
+    # an argument's default is only in the input until the form changes
+    input = Map.new(form.source.input, fn {name, value} -> {to_string(name), value} end)
+
+    new_params =
+      update_in(form.params, decoded_path ++ [field], fn value ->
+        reorder_by_indices(value || input[field], indices)
       end)
 
-    {:noreply, assign(socket, :calculations, calculations)}
+    {:noreply, put_calculation_params(socket, calculation, new_params)}
   end
 
   def handle_event(event, %{"path" => path} = params, socket)
@@ -1099,8 +1096,12 @@ defmodule AshAdmin.Components.Resource.Show do
     current_params = keyed_calculations[calculation].params
     new_params = pop_in(current_params, decoded_path) |> elem(1)
 
+    {:noreply, put_calculation_params(socket, calculation, new_params)}
+  end
+
+  defp put_calculation_params(socket, calculation, params) do
     arg_form =
-      AshPhoenix.FilterForm.Arguments.new(new_params, calculation.arguments)
+      AshPhoenix.FilterForm.Arguments.new(params, calculation.arguments)
       |> to_form()
 
     show_calculations =
@@ -1116,7 +1117,7 @@ defmodule AshAdmin.Components.Resource.Show do
         end)
       end)
 
-    {:noreply, assign(socket, :calculations, calculations)}
+    assign(socket, :calculations, calculations)
   end
 
   defp loaded?(record, relationship) do

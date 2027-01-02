@@ -7,6 +7,8 @@ defmodule AshAdmin.Components.Resource.GenericAction do
   @moduledoc false
   use Phoenix.LiveComponent
 
+  import AshAdmin.Helpers
+
   attr :resource, :atom
   attr :domain, :atom
   attr :action, :any
@@ -188,14 +190,14 @@ defmodule AshAdmin.Components.Resource.GenericAction do
   end
 
   def handle_event("validate", params, socket) do
-    params = params["form"] || %{}
+    params = replace_unused(params["form"] || %{})
     form = AshPhoenix.Form.validate(socket.assigns.form, params)
 
     {:noreply, assign(socket, form: form)}
   end
 
   def handle_event("save", params, socket) do
-    params = params["form"] || %{}
+    params = replace_unused(params["form"] || %{})
 
     case AshPhoenix.Form.submit(socket.assigns.form, params: params, force?: true) do
       :ok -> {:noreply, assign(socket, result: :ok)}
@@ -232,6 +234,24 @@ defmodule AshAdmin.Components.Resource.GenericAction do
         socket.assigns.form,
         path,
         &remove_value(&1, field, index)
+      )
+
+    {:noreply,
+     socket
+     |> assign(:form, form)}
+  end
+
+  # handle drag-and-drop reorder events from the Sortable.js LiveView hook
+  def handle_event(
+        "update_array_sorting",
+        %{"path" => path, "field" => field, "indices" => indices},
+        socket
+      ) do
+    form =
+      AshPhoenix.Form.update_form(
+        socket.assigns.form,
+        path,
+        &AshAdmin.Components.Resource.Form.sort_array_value(&1, field, indices)
       )
 
     {:noreply,
